@@ -100,3 +100,17 @@
 **Decizii:** editor 2B (storyboard); decoruri SDXL-Turbo; Claude construiește poveștile.
 **Următorul pas:** merge la PR #25, apoi o poveste scrisă de Enea în aplicație; decizia despre înregistrarea la Stability AI.
 **Conversație:** sesiune Claude Code în VS Code (d:\AI_SLOP).
+
+## 2026-11-27 — Îndrumar „Open Generative AI”, verificarea graficelor, personaje și decoruri
+**Obiectiv:** de evaluat un îndrumar de pe Instagram (video AI gratuit) și de verificat graficele din #26 pe o poveste nouă cu AI-ul real.
+**Făcut:**
+- Open Generative AI (MIT, 36k stele) = mai ales cloud plătit (MuAPI); local doar imagini prin sd.cpp. Wan2GP (video AI) cere NVIDIA/AMD → nu merge pe Iris Xe.
+- Z-Image Turbo: licență Apache 2.0 confirmată, conversie OpenVINO INT4 compatibilă cu `studio/venv`, dar 16,3 GB RAM la generare și 116 s/imagine 1024² pe un Xeon cu 96 de nuclee (cifre ale autorului, nemăsurate local) → respins, PR #28.
+- „The Coffee Shop Trick” prin aplicație (creare 6 min 18 s): graficele corecte (+66%, bani doar la bani); dar 0/12 scene cu personaje, decoruri pline de clienți, un decor „post online” → PR #30: personaj din oficiu, filtru de oameni mai larg („customer”, „busy” → „quiet”), decoruri fără loc scoase. Refăcut: 12/12 cu personaje, 0 decoruri cu oameni.
+- PR #32: personajul principal primește păr lung când textul zice doar „she/ea” (și când l-a inventat AI-ul). 213 teste Node.
+**A picat / abandonat:**
+- Z-Image Turbo și video AI local — nu încap pe laptopul de 16 GB fără NVIDIA.
+- `\b` din regex nu vedea literele românești („Șoferul”) → `\p{L}` cu flagul `u`.
+**Decizii:** rămânem la SDXL-Turbo (Enea).
+**Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`); username-ul GitHub al prietenului pentru #13–#16.
+**Conversație:** sesiune Claude Code în VS Code (d:\AI_SLOP).
