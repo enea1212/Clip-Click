@@ -1,6 +1,8 @@
 // Choosing moments with a local LLM (Ollama): transcript lines, prompt, answer validation,
 // final pick, and the HTTP calls. Everything except the HTTP calls is pure and unit-tested.
 
+const crypto = require("node:crypto");
+
 const MAX_LINE_WORDS = 15;
 const LINE_PAUSE = 0.5;
 
@@ -131,18 +133,30 @@ const RANK_SCHEMA = {
   required: ["order"],
 };
 
-const opening = (text, words = 40) => String(text).split(/\s+/).slice(0, words).join(" ");
+// Each clip's text is capped so 10 clips always fit Ollama's default 4096-token context (on
+// overflow Ollama silently drops the start: the instructions). A 50 s clip has ~80–175 words, so
+// in practice the model sees the whole clip. Measured: 773 tokens (TED), 1,226 (GTA stream).
+// A bigger num_ctx isn't used: it makes Ollama reload the model (~8 s) between calls.
+const RANK_MAX_WORDS = 200;
 
-// candidates: [{ title, text }] — text = the clip's transcript.
+// candidates: [{ title, text }] — text = the clip's whole transcript, so the model judges
+// what happens in the clip, not just how it opens.
 function buildRankPrompt(candidates) {
   return [
-    "Below are candidate moments from one video, each with a proposed YouTube Short title and its opening words.",
+    "Below are candidate moments from one video, each with a proposed YouTube Short title and everything said in it.",
     "Rank them from best to worst as YouTube Shorts: strongest hook in the first seconds, makes sense without",
     "context, funny or emotional or a strong idea or a complete story. Be decisive: they are NOT equally good.",
     "Reply in JSON: {\"order\": [candidate numbers, best first]} including every candidate exactly once.",
     "",
-    ...candidates.map((candidate, index) => `[${index}] ${candidate.title} — ${opening(candidate.text)}`),
+    ...candidates.map((candidate, index) => `[${index}] ${candidate.title} — ${String(candidate.text).split(/\s+/).filter(Boolean).slice(0, RANK_MAX_WORDS).join(" ")}`),
   ].join("\n");
+}
+
+// Cache key for ai/ranking.json: the clip windows plus the exact prompt, so a reworded prompt (or
+// new titles/texts) is asked again on „Reia”. Old files keyed by windows alone never match.
+function rankCacheKey(clips, prompt) {
+  const windows = clips.map((clip) => `${clip.start}-${clip.end}`).join(",");
+  return crypto.createHash("sha1").update(`${windows}\n${prompt}`).digest("hex");
 }
 
 // The model's order, cleaned: duplicates and unknown numbers dropped, missing ones appended in
@@ -243,4 +257,4 @@ async function askOllama(prompt, { url = OLLAMA_URL, model = MODEL, timeoutMs = 
   return result.response;
 }
 
-module.exports = { buildLines, buildPrompt, parseAnswer, buildRankPrompt, parseRanking, pickFinal, chooseFinal, ollamaStatus, askOllama, timeLeft, askOrder, AI_BUDGET_MS, RANK_RESERVE_MS, ANSWER_TIMEOUT_MS, ANSWER_SCHEMA, RANK_SCHEMA, MIN_CLIP, MAX_CLIP, MODEL };
+module.exports = { buildLines, buildPrompt, parseAnswer, buildRankPrompt, rankCacheKey, parseRanking, pickFinal, chooseFinal, ollamaStatus, askOllama, timeLeft, askOrder, AI_BUDGET_MS, RANK_RESERVE_MS, ANSWER_TIMEOUT_MS, ANSWER_SCHEMA, RANK_SCHEMA, MIN_CLIP, MAX_CLIP, MODEL };

@@ -47,6 +47,7 @@ Aplicație locală (Node + ffmpeg + yt-dlp + Whisper) care primește un link You
 - Re-randare clip după „Aplică”: ~30 s (plus ~40 s Whisper la primul „Aplică” pe proiecte vechi).
 - Video de 6 h (stream): descărcare 6,7 GB în ~5 min; transcriere completă estimată la ~166 min.
 - AI (`qwen2.5:7b`, CPU): ~60 s/candidat. TED 14 min: 464 s total. Stream GTA 6 h, din subtitrări existente: 939 s total (analiză volum + 10 candidați + clasare + 3 randări).
+- **Clasarea AI cu tot textul clipurilor (#13, 2026-12-09):** TED 9 clipuri → 773 tokeni, ~50 s (înainte, cu primele 40 de cuvinte: 601 tokeni, 38 s); GTA 10 clipuri → 1226 tokeni, ~85 s (înainte 749, 56 s). Procesorul citește promptul cu ~16 tokeni/s; plafonul clasării e 120 s (1/6 din 12 min).
 - Analiza volumului pe 6 h: 47 s. Vârfuri mari care ajung la AI pe GTA: 1/12 → 6/12 cu preselecția după sunet.
 - Descărcare parțială, TED 14 min (reguli, fără AI): 293 s total; audio 13 MB + 3 segmente ~30 MB, proiect 71 MB. Segmentele sunt sincronizate cu audio-ul la 1 ms (corelație), A/V pornesc amândouă de la 0.
 - **Poveste din aplicație (2026-11-24), 12 rânduri de text, AI real:** scenele 235–253 s (qwen2.5:7b, CPU), decoruri ~21 s fiecare; regenerare decor 45 s prima dată (încărcare model), apoi ~22 s; previzualizare 540×960 60 s; video final 45 s.
@@ -68,6 +69,7 @@ Aplicație locală (Node + ffmpeg + yt-dlp + Whisper) care primește un link You
 - Shell-ul rămas într-un folder din `data/` blochează ștergerea lui pe Windows (EBUSY).
 - Preselecția doar după vorbire ratează reacțiile de gaming (țipete, râsete au puțină vorbire): de-asta jumătate din candidați vin din vârfurile de volum. Analiza volumului: ffmpeg `astats` pe secundă, ~47 s pentru 6 h.
 - Modelul `qwen2.5:7b`: notat separat dă aceeași notă (7/10) tuturor candidaților → runda de clasare comparativă decide; ignoră cererea de lungime → lărgire în cod; amestecă limbile dacă nu i le spui explicit. Testele de server folosesc mereu un Ollama fals (`CLIPTREI_OLLAMA_URL`): nu apelează niciodată modelul real.
+- **Ollama `num_ctx`:** contextul implicit e 4096 de tokeni; un prompt mai lung pierde pe tăcute începutul (instrucțiunile). Un `num_ctx` diferit de la un apel la altul reîncarcă modelul (~8 s). De-asta clasarea nu cere context mai mare, ci limitează textul fiecărui clip la 200 de cuvinte (`RANK_MAX_WORDS`). Cheia din `ai/ranking.json` include promptul: când se schimbă promptul, clasarea se cere din nou la „Reia”.
 - `AbortSignal.timeout` acceptă doar milisecunde întregi: o fracție (ex. buget/6) aruncă eroare la fiecare întrebare, iar AI-ul pare „căzut”. `timeLeft` rotunjește în jos.
 - Browserul ținea `ui.css` vechi în cache. Fișierele aplicației se servesc acum cu `Cache-Control: no-cache`.
 - **optimum-intel** retrogradează `huggingface-hub` și strică `diffusers` dacă sunt în același mediu cu versiuni nepotrivite: de-asta `studio/requirements.txt` are versiuni fixate și mediu propriu.
@@ -81,7 +83,7 @@ Aplicație locală (Node + ffmpeg + yt-dlp + Whisper) care primește un link You
 - **Decoruri pixelate** (observat de Enea 2026-11-24): 576×1024 mărit ~2,2× (+ zoom) arată neclar lângă personajele desenate la rezoluție finală. Rezolvat cu Real-ESRGAN `realesr-general-x4v3` (BSD-3, 5 MB, `studio/upscale.py`) pe procesor; **pe Iris Xe prin OpenVINO dă o imagine greșită** (și în fp32), deci nu se mută pe placă.
 
 ## Unde am rămas (2026-11-27)
-În `main` (PR #1–#32): Shorts din YouTube (Whisper + „Taie pauzele”, editor per clip, „Reia”, AI pentru momente cu preselecție după sunet și plafon de 12 min, descărcare parțială, interfața ClipClick) și **povești animate din aplicație** (#19 motorul, #20 scene cu AI + editor storyboard 2B, #22 decoruri SDXL-Turbo, #24 decor nou/alt decor, personaje distincte, #26 grafice potrivite cu textul + Real-ESRGAN la încărcare, #30 personaj din oficiu + decoruri fără oameni, #32 păr lung pentru personajul principal femeie). Reguli de lucru în `CONTRIBUTING.md` (#17, simplificate pentru o singură persoană în 2026-12-09). 213 teste Node + 15 Python. Niciun PR deschis.
+În `main` (PR #1–#32): Shorts din YouTube (Whisper + „Taie pauzele”, editor per clip, „Reia”, AI pentru momente cu preselecție după sunet și plafon de 12 min, descărcare parțială, interfața ClipClick) și **povești animate din aplicație** (#19 motorul, #20 scene cu AI + editor storyboard 2B, #22 decoruri SDXL-Turbo, #24 decor nou/alt decor, personaje distincte, #26 grafice potrivite cu textul + Real-ESRGAN la încărcare, #30 personaj din oficiu + decoruri fără oameni, #32 păr lung pentru personajul principal femeie). Reguli de lucru în `CONTRIBUTING.md` (#17, simplificate pentru o singură persoană în 2026-12-09). 216 teste Node + 15 Python. Niciun PR deschis.
 
 Test „The Coffee Shop Trick” (2026-11-27, AI real, 12 propoziții): graficele merg (+66%, bani doar la bani, flash la poze); creare 6 min 18 s, previzualizare 55 s. Înainte de #30: 0/12 scene cu personaje, ~8/12 cu clienți în decor, un decor „post online”; după: 12/12 cu personaje, 0 decoruri cu oameni. Personajul din oficiu și regula pentru păr sunt verificate doar de teste automate (AI-ul a inventat singur personaje la al doilea test). Proiectele de test din `data/`: Piano Stairs (b8df4e7c…, 8f512c12…), Coffee Shop (2f4513c1… înainte, e0c7e51d… după) — se pot șterge.
 
@@ -93,7 +95,7 @@ Descărcarea parțială (#12): proiectele noi au `mediaMode: "segments"`: audio 
 
 ### Sarcini rămase (issue-uri pe GitHub, scrise 2026-11-23)
 Ordinea recomandată, de la cea mai mică la cea mai mare: #13 → #14 → #15 → #16.
-- #13 Clasarea AI să vadă tot textul clipului, nu doar primele 40 de cuvinte.
+- ~~#13~~ Clasarea AI cu tot textul clipului: rezolvat (PR-ul din 2026-12-09).
 - #14 Tipul videoului (stream/podcast/other) stabilit o singură dată pe video.
 - #15 Verificare ieftină a limbii titlului (2/9 greșite pe TED) și a românei din motiv.
 - #16 Pan stânga/dreapta în editorul de clip (camera din colț la streamuri).

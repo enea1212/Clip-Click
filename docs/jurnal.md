@@ -122,5 +122,6 @@
 - PR #33 (contextul din 2026-11-27) intrat în `main`.
 - Enea lucrează singur: `CONTRIBUTING.md` simplificat (fără review de la celălalt și fără responsabil pe issue), `CLAUDE.md` adus la zi; #13–#16 rămân sarcini deschise.
 **Decizii:** Enea lucrează singur la proiect (Enea).
-**Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`); apoi #13.
+- #13: clasarea AI primește tot textul clipurilor (max. 200 de cuvinte pe clip), iar cheia din `ranking.json` include promptul. Măsurat cu Ollama real: TED 38 → ~50 s, GTA 56 → ~85 s. `num_ctx` 8192 respins: contextul implicit de 4096 ajunge, iar schimbarea lui reîncarcă modelul (~8 s). 216 teste.
+**Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`); apoi #14.
 **Conversație:** sesiune Claude Code în VS Code (d:\AI_SLOP).

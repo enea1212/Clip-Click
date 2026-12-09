@@ -37,6 +37,7 @@ const fakeOllama = http.createServer((req, res) => {
     if (request.format?.required?.includes("order")) {
       // Ranking pass: best = the first candidate listed (so it differs from the per-candidate scores).
       ollama.rankCalls = (ollama.rankCalls || 0) + 1;
+      ollama.rankOptions = request.options;
       const count = (request.prompt.match(/^\[\d+\]/gm) || []).length;
       res.end(JSON.stringify({ response: JSON.stringify({ order: Array.from({ length: count }, (_, i) => i) }) }));
       return;
@@ -251,6 +252,8 @@ test("AI picks the moments: titles, reasons, 20–50 s clips, rank by the AI's r
   // The ranking pass (best = first listed) decides, not the per-candidate scores (which grow).
   assert.equal(body.clips.find((c) => c.rank === 1).title, "Titlu 1");
   assert.equal(ollama.rankCalls, 1);
+  // Same context as the candidate calls: a different num_ctx makes Ollama reload the model (~8 s).
+  assert.equal(ollama.rankOptions?.num_ctx, undefined);
 });
 
 test("Ollama down: rules choose, the project still finishes, with a note", async () => {

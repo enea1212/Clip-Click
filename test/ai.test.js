@@ -122,12 +122,38 @@ test("buildPrompt asks for a 30–45 s target inside the 20–50 s limits", () =
   assert.match(A.buildPrompt(LINES, { language: "en" }), /aim for 30.45 seconds/i);
 });
 
-test("buildRankPrompt lists every candidate with its title and opening words", () => {
+test("buildRankPrompt lists every candidate with its title and text", () => {
   const prompt = A.buildRankPrompt([{ title: "Panic monster", text: "So the panic monster wakes up when the deadline is close and" }, { title: "Funny fail", text: "I had this plan" }]);
   assert.match(prompt, /\[0\] Panic monster — So the panic monster/);
   assert.match(prompt, /\[1\] Funny fail — I had this plan/);
   assert.match(prompt, /order/);
   assert.deepEqual(A.RANK_SCHEMA.required, ["order"]);
+});
+
+test("buildRankPrompt gives the model the whole clip text, not just its opening", () => {
+  const long = Array.from({ length: 150 }, (_, i) => `w${i}`).join(" ");
+  const prompt = A.buildRankPrompt([{ title: "Long one", text: long }, { title: "Short", text: "hi" }]);
+  assert.match(prompt, /\bw149\b/, "the last word of a 150-word clip is in the prompt");
+  assert.doesNotMatch(prompt, /opening words/i);
+});
+
+test("rankCacheKey changes with the prompt, so an old ranking.json is asked again", () => {
+  const clips = [{ start: 10, end: 40 }, { start: 100, end: 135 }];
+  const key = A.rankCacheKey(clips, "prompt A");
+  assert.equal(A.rankCacheKey(clips, "prompt A"), key, "same clips + same prompt: cache hit");
+  assert.notEqual(A.rankCacheKey(clips, "prompt B"), key, "new prompt wording: asked again");
+  assert.notEqual(A.rankCacheKey([clips[1], clips[0]], "prompt A"), key, "other clips: asked again");
+  assert.notEqual(key, "10-40,100-135", "never equal to the key ranking.json had before (windows only)");
+});
+
+test("buildRankPrompt caps each clip at 200 words, so 10 clips fit Ollama's default 4096-token context", () => {
+  const huge = Array.from({ length: 300 }, (_, i) => `w${i}`).join(" ");
+  const prompt = A.buildRankPrompt([{ title: "Rapper", text: huge }, { title: "Short", text: "hi" }]);
+  assert.match(prompt, /\bw199\b/);
+  assert.doesNotMatch(prompt, /\bw200\b/);
+  // ~1.3 tokens per English word: 10 × (200 words + title) + instructions stays well under 4096.
+  const tenFull = A.buildRankPrompt(Array.from({ length: 10 }, () => ({ title: "A fairly long proposed title here", text: huge })));
+  assert.ok(tenFull.split(/\s+/).length * 1.3 < 3500, `${tenFull.split(/\s+/).length} words`);
 });
 
 test("parseRanking: valid order kept; duplicates, unknown indices and missing ones handled", () => {
