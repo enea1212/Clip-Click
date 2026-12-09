@@ -52,6 +52,7 @@ Aplicație locală (Node + ffmpeg + yt-dlp + Whisper) care primește un link You
 - AI (`qwen2.5:7b`, CPU): ~60 s/candidat. TED 14 min: 464 s total. Stream GTA 6 h, din subtitrări existente: 939 s total (analiză volum + 10 candidați + clasare + 3 randări).
 - **Clasarea AI cu tot textul clipurilor (#13, 2026-12-09):** TED 9 clipuri → 773 tokeni, ~50 s (înainte, cu primele 40 de cuvinte: 601 tokeni, 38 s); GTA 10 clipuri → 1226 tokeni, ~85 s (înainte 749, 56 s). Procesorul citește promptul cu ~16 tokeni/s; plafonul clasării e 120 s (1/6 din 12 min).
 - **Limba titlului (#15):** pe TED 2/9 titluri greșite, pe GTA 1 titlu + 1 motiv greșite din 10; reîntrebarea (Ollama real) le-a reparat pe toate 4, în 27–63 s fiecare.
+- **„Alege din nou cu AI” cap-coadă (2026-12-09, după #13–#16 și #39):** TED 778 s (tip din AI, 9 candidați, clasare, 3 randări), GTA 6 h 913 s (tip din metadate, 10 candidați). Niciun timeout, niciun titlu marcat.
 - **Tipul videoului (#14):** apel AI pe TED → „podcast” în 30,5 s (cu încărcarea modelului, ~9 s); GTA → „stream” din metadate, fără AI (AI-ul ar fi zis tot „stream”, 21,6 s).
 - Analiza volumului pe 6 h: 47 s. Vârfuri mari care ajung la AI pe GTA: 1/12 → 6/12 cu preselecția după sunet.
 - Descărcare parțială, TED 14 min (reguli, fără AI): 293 s total; audio 13 MB + 3 segmente ~30 MB, proiect 71 MB. Segmentele sunt sincronizate cu audio-ul la 1 ms (corelație), A/V pornesc amândouă de la 0.
@@ -75,7 +76,7 @@ Aplicație locală (Node + ffmpeg + yt-dlp + Whisper) care primește un link You
 - Preselecția doar după vorbire ratează reacțiile de gaming (țipete, râsete au puțină vorbire): de-asta jumătate din candidați vin din vârfurile de volum. Analiza volumului: ffmpeg `astats` pe secundă, ~47 s pentru 6 h.
 - Modelul `qwen2.5:7b`: notat separat dă aceeași notă (7/10) tuturor candidaților → runda de clasare comparativă decide; ignoră cererea de lungime → lărgire în cod; amestecă limbile dacă nu i le spui explicit. Testele de server folosesc mereu un Ollama fals (`CLIPTREI_OLLAMA_URL`): nu apelează niciodată modelul real.
 - **Răspunsurile salvate în `ai/candidate-N.json` țin minte tipul videoului** (`videoKind`). Proiectele de dinainte de #14 nu-l au, deci la primul „Reia” / „Alege din nou cu AI” toți candidații se întreabă din nou (~10 min pe procesor).
-- **`qwen2.5:7b` copiază exemplul din prompt** pentru motiv: „Reacție amuzantă la o greșeală neașteptată.” apare la 5 din 19 candidați (TED + GTA), și pe momente care nu sunt greșeli. Nereparat încă.
+- **`qwen2.5:7b` copiază exemplele din prompt:** motivul-exemplu „Reacție amuzantă la o greșeală neașteptată.” apărea la 5 din 19 candidați (TED + GTA), și pe momente fără nicio greșeală. Din #39 promptul nu mai are exemplu de motiv, doar regula (română, cu cuvintele lui, specific momentului): 0 copii, 19/19 motive în română. Orice schimbare a promptului candidaților crește `PROMPT_VERSION` (`ai.js`), altfel cache-ul `ai/candidate-N.json` dă răspunsuri vechi.
 - **Ollama `num_ctx`:** contextul implicit e 4096 de tokeni; un prompt mai lung pierde pe tăcute începutul (instrucțiunile). Un `num_ctx` diferit de la un apel la altul reîncarcă modelul (~8 s). De-asta clasarea nu cere context mai mare, ci limitează textul fiecărui clip la 200 de cuvinte (`RANK_MAX_WORDS`). Cheia din `ai/ranking.json` include promptul: când se schimbă promptul, clasarea se cere din nou la „Reia”.
 - `AbortSignal.timeout` acceptă doar milisecunde întregi: o fracție (ex. buget/6) aruncă eroare la fiecare întrebare, iar AI-ul pare „căzut”. `timeLeft` rotunjește în jos.
 - Browserul ținea `ui.css` vechi în cache. Fișierele aplicației se servesc acum cu `Cache-Control: no-cache`.
@@ -101,7 +102,7 @@ Primul test real pe stream (GTA 6 h, proiect `data/eafb540b…`, video legat pri
 Descărcarea parțială (#12): proiectele noi au `mediaMode: "segments"`: audio comprimat (`source.webm`) + subtitrări, apoi cele trei segmente video (`segment-N.mp4`, câte 5 s rezervă). „Aplică” folosește segmentul; „Alege din nou cu AI” refolosește audio-ul și descarcă segmentele noi (are nevoie de internet). Proiectele vechi cu `source.mp4` merg ca înainte.
 
 ### Sarcini rămase (issue-uri pe GitHub, scrise 2026-11-23)
-Toate patru rezolvate pe 2026-12-09 (PR #35–#38). Rămas din ele: AI-ul copiază exemplul de motiv din prompt (vezi Capcane).
+Toate patru rezolvate pe 2026-12-09 (PR #35–#38). Motivul copiat din exemplul din prompt: rezolvat în #39.
 - ~~#13~~ Clasarea AI cu tot textul clipului: rezolvat (PR-ul din 2026-12-09).
 - ~~#14~~ Tipul videoului stabilit o singură dată: rezolvat (2026-12-09).
 - ~~#15~~ Verificarea limbii titlului și a motivului: rezolvat (2026-12-09).
