@@ -91,24 +91,20 @@ Aplicație locală (Node + ffmpeg + yt-dlp + Whisper) care primește un link You
 - **Decoruri pixelate** (observat de Enea 2026-11-24): 576×1024 mărit ~2,2× (+ zoom) arată neclar lângă personajele desenate la rezoluție finală. Rezolvat cu Real-ESRGAN `realesr-general-x4v3` (BSD-3, 5 MB, `studio/upscale.py`) pe procesor; **pe Iris Xe prin OpenVINO dă o imagine greșită** (și în fp32), deci nu se mută pe placă.
 
 ## Unde am rămas (2026-12-09)
-În `main` (PR #1–#38): Shorts din YouTube (Whisper + „Taie pauzele”, editor per clip, „Reia”, AI pentru momente cu preselecție după sunet și plafon de 12 min, descărcare parțială, interfața ClipClick) și **povești animate din aplicație** (#19 motorul, #20 scene cu AI + editor storyboard 2B, #22 decoruri SDXL-Turbo, #24 decor nou/alt decor, personaje distincte, #26 grafice potrivite cu textul + Real-ESRGAN la încărcare, #30 personaj din oficiu + decoruri fără oameni, #32 păr lung pentru personajul principal femeie). Reguli de lucru în `CONTRIBUTING.md` (#17, simplificate pentru o singură persoană în 2026-12-09). 241 teste Node + 15 Python. Niciun PR deschis.
+În `main` (PR #1–#40): Shorts din YouTube (Whisper + „Taie pauzele”, editor per clip, „Reia”, AI pentru momente cu preselecție după sunet și plafon de 12 min, descărcare parțială, interfața ClipClick) și **povești animate din aplicație** (#19 motorul, #20 scene cu AI + editor storyboard 2B, #22 decoruri SDXL-Turbo, #24 decor nou/alt decor, personaje distincte, #26 grafice potrivite cu textul + Real-ESRGAN la încărcare, #30 personaj din oficiu + decoruri fără oameni, #32 păr lung pentru personajul principal femeie) și, pe 2026-12-09, **AI-ul pentru momente mai bun** (#35 clasare cu tot textul, #36 tipul videoului o dată, #37 verificarea limbii titlului, #40 motiv fără exemplu) + **încadrare stânga/dreapta** în editor (#38). Reguli de lucru în `CONTRIBUTING.md` (#17, simplificate pentru o singură persoană în 2026-12-09). 244 teste Node + 15 Python. Niciun PR și niciun issue deschis.
 
 Test „The Coffee Shop Trick” (2026-11-27, AI real, 12 propoziții): graficele merg (+66%, bani doar la bani, flash la poze); creare 6 min 18 s, previzualizare 55 s. Înainte de #30: 0/12 scene cu personaje, ~8/12 cu clienți în decor, un decor „post online”; după: 12/12 cu personaje, 0 decoruri cu oameni. Personajul din oficiu și regula pentru păr sunt verificate doar de teste automate (AI-ul a inventat singur personaje la al doilea test). Proiectele de test din `data/`: Piano Stairs (b8df4e7c…, 8f512c12…), Coffee Shop (2f4513c1… înainte, e0c7e51d… după) — se pot șterge.
 
 Rămas la povești: UI-ul n-are teste automate; muzică de fundal și clonarea vocii (licențe) — amânate. **Decizie deschisă a lui Enea:** înregistrarea gratuită la Stability AI dacă monetizează pe TikTok (licența SDXL-Turbo; Z-Image Turbo, Apache 2.0, respins pentru memorie — vezi Decizii 2026-11-27).
 
-Primul test real pe stream (GTA 6 h, proiect `data/eafb540b…`, video legat prin hardlink din `data/29520ba6…`, deci fără 6,7 GB în plus): **locurile 1 și 2 alese de AI vin din vârfurile de sunet** (5:35:59 „Never Getting the Good Ending”, 5:54:03 „It Worked! Then Faked It”), locul 3 din vorbire. Enea încă n-a verificat dacă momentele sunt bune.
+Stream GTA 6 h (proiect `data/eafb540b…`, video legat prin hardlink din `data/29520ba6…`): proiectul original are încă momentele vechi (5:35:59 „Never Getting the Good Ending”, 5:54:03 „It Worked! Then Faked It”, ambele din vârfurile de sunet). Pe o copie, cu codul din 2026-12-09, AI-ul a ales altele: „GTA Kills vs 2M”, „It Worked... Then It Didn't”, „Chat Confusion” (copia e ștearsă). Ca să le ai în original: „Alege din nou cu AI” (~15 min, cu internet). Enea n-a judecat încă niciun set.
 
 Descărcarea parțială (#12): proiectele noi au `mediaMode: "segments"`: audio comprimat (`source.webm`) + subtitrări, apoi cele trei segmente video (`segment-N.mp4`, câte 5 s rezervă). „Aplică” folosește segmentul; „Alege din nou cu AI” refolosește audio-ul și descarcă segmentele noi (are nevoie de internet). Proiectele vechi cu `source.mp4` merg ca înainte.
 
-### Sarcini rămase (issue-uri pe GitHub, scrise 2026-11-23)
-Toate patru rezolvate pe 2026-12-09 (PR #35–#38). Motivul copiat din exemplul din prompt: rezolvat în #39.
-- ~~#13~~ Clasarea AI cu tot textul clipului: rezolvat (PR-ul din 2026-12-09).
-- ~~#14~~ Tipul videoului stabilit o singură dată: rezolvat (2026-12-09).
-- ~~#15~~ Verificarea limbii titlului și a motivului: rezolvat (2026-12-09).
-- ~~#16~~ Încadrare stânga/dreapta în editor: rezolvat (2026-12-09).
-
-De verificat de Enea: momentele AI de pe GTA (încă neverificate) și descărcarea parțială pe un stream lung.
+### De verificat de Enea
+- Momentele AI de pe GTA (vezi mai sus) și dacă titlurile/motivele noi sunt bune (româna modelului are greșeli de gramatică: „o momentan importantă”, „engagant”).
+- Descărcarea parțială pe un stream lung.
+- În aplicație, nevăzute încă: marcajul „titlu de verificat” pe card (#37) și încadrarea „dreapta”/„centru” și pe tot ecranul într-un clip randat (#38; „stânga” în 50/50 verificat).
 
 ### După aceea (propuse, neprioritizate)
 - Videouri de pe TikTok/Instagram (yt-dlp le suportă deja).
