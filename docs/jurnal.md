@@ -114,3 +114,13 @@
 **Decizii:** rămânem la SDXL-Turbo (Enea).
 **Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`); username-ul GitHub al prietenului pentru #13–#16.
 **Conversație:** sesiune Claude Code în VS Code (d:\AI_SLOP).
+
+## 2026-12-09 — Mail Agensi, lucru singur
+**Obiectiv:** de verificat un mail de la Agensi.io (piață de skill-uri pentru agenți AI) și de adus la zi documentația.
+**Făcut:**
+- Agensi: firmă reală (Amsterdam, Antler), 70% pentru creator, uneltele plătite (Kling etc.) le plătește cumpărătorul, fără parte pentru creator. ClipClick nu se potrivește: regulile lor interzic skill-urile care merg doar printr-un server propriu și dependențele incluse → nerecomandat.
+- PR #33 (contextul din 2026-11-27) intrat în `main`.
+- Enea lucrează singur: `CONTRIBUTING.md` simplificat (fără review de la celălalt și fără responsabil pe issue), `CLAUDE.md` adus la zi; #13–#16 rămân sarcini deschise.
+**Decizii:** Enea lucrează singur la proiect (Enea).
+**Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`); apoi #13.
+**Conversație:** sesiune Claude Code în VS Code (d:\AI_SLOP).
