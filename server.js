@@ -386,15 +386,17 @@ function transcriptLanguage(project, folder) {
 // per-candidate scores decide, as before.
 async function rankWithAi(project, aiDir, aiClips, words, timeoutMs) {
   const file = path.join(aiDir, "ranking.json");
-  const key = aiClips.map((clip) => `${clip.start}-${clip.end}`).join(",");
+  const textOf = (clip) => words.filter((word) => word.start >= clip.start && word.start < clip.end).map((word) => word.word).join(" ");
+  const prompt = AI.buildRankPrompt(aiClips.map((clip) => ({ title: clip.title, text: textOf(clip) })));
+  // The key covers the prompt too: a ranking made from an older prompt is asked again.
+  const key = AI.rankCacheKey(aiClips, prompt);
   const cached = readJsonOrNull(file);
   let order = cached && cached.key === key ? cached.order : null;
   // Out of time (AI budget): the per-candidate scores decide, nothing is cached.
   if ((!cached || cached.key !== key) && timeoutMs > 0) {
     saveStage(project, { aiProgress: { ...project.aiProgress, ranking: true } });
-    const textOf = (clip) => words.filter((word) => word.start >= clip.start && word.start < clip.end).map((word) => word.word).join(" ");
     try {
-      const raw = await AI.askOllama(AI.buildRankPrompt(aiClips.map((clip) => ({ title: clip.title, text: textOf(clip) }))), { schema: AI.RANK_SCHEMA, timeoutMs });
+      const raw = await AI.askOllama(prompt, { schema: AI.RANK_SCHEMA, timeoutMs });
       order = AI.parseRanking(raw, aiClips.length);
       // Only a real answer is cached; a timeout or a crashed Ollama is retried on „Reia”.
       P.writeJsonAtomic(file, { key, order });
