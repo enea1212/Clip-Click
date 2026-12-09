@@ -105,6 +105,61 @@ function parseKind(raw) {
 
 const LANGUAGE_NAMES = { en: "English", ro: "Romanian", de: "German", fr: "French", es: "Spanish", it: "Italian" };
 
+// --- Cheap language check of the title and the reason (#15) ------------------------------
+// The prompt names the languages, yet qwen2.5:7b still wrote 3/19 Romanian titles on English
+// videos and 1/19 English reasons. Very frequent words + Romanian diacritics tell the two apart
+// without another model; words common to both languages (a, in, are, care, an) are left out.
+const EN_WORDS = new Set("the and is was were you your to of it its it's this that these those why what how who he she they we i i'm my me his her their our us for with not never just be been being get gets getting got from at on all can will when if so about out up do does did don't he's she's they're we're there here has have had or but no yes than then".split(" "));
+const RO_WORDS = new Set("și si în nu că ce cum pentru este sunt cu un o la pe din mai să sa se de despre lui ei lor asta acest această aceasta dar fără fara doar foarte așa asa când cand unde tot toate dacă daca al ale unei unui sau ne te îl il le".split(" "));
+const RO_LETTERS = /[ăâîșşțţ]/i;
+
+// "en", "ro", or null when the text gives no clear sign (a short title like "Conflict Zone").
+function textLanguage(text) {
+  const tokens = String(text || "").toLowerCase().replace(/[’]/g, "'").match(/[\p{L}']+/gu) || [];
+  const en = tokens.filter((token) => EN_WORDS.has(token)).length;
+  const ro = tokens.filter((token) => RO_WORDS.has(token)).length + (RO_LETTERS.test(text) ? 2 : 0);
+  if (en === ro) return null;
+  return en > ro ? "en" : "ro";
+}
+
+// What's in the wrong language: "title" (English or Romanian video only: the only word lists)
+// and/or "reason" (must be Romanian). An undecidable text is accepted.
+function languageProblems(clip, language) {
+  const wanted = String(language || "").slice(0, 2);
+  const problems = [];
+  if (wanted === "en" || wanted === "ro") {
+    const found = textLanguage(clip.title);
+    if (found && found !== wanted) problems.push("title");
+  }
+  if (textLanguage(clip.reason) === "en") problems.push("reason");
+  return problems;
+}
+
+const FIX_SCHEMA = { type: "object", properties: { title: { type: "string" }, reason: { type: "string" } }, required: ["title", "reason"] };
+
+// One short re-ask for a clip whose title or reason came out in the wrong language.
+function buildFixPrompt(text, language) {
+  const languageName = LANGUAGE_NAMES[String(language || "").slice(0, 2)];
+  return [
+    "Write a catchy YouTube Short title (max 12 words) for the moment below.",
+    languageName ? `The title MUST be written in ${languageName}, the language of the transcript.` : "The title MUST be written in the same language as the transcript.",
+    "Also write the reason why this moment works as a Short (max 15 words).",
+    "The reason MUST be written in Romanian (limba română).",
+    "Reply in JSON: {\"title\": ..., \"reason\": ...}.",
+    "",
+    `Transcript: ${String(text).split(/\s+/).filter(Boolean).slice(0, 150).join(" ")}`,
+  ].join("\n");
+}
+
+function parseFix(raw) {
+  let answer = raw;
+  if (typeof answer === "string") { try { answer = JSON.parse(answer); } catch { return null; } }
+  if (!answer || typeof answer !== "object") return null;
+  const title = String(answer.title || "").trim().slice(0, 100);
+  const reason = String(answer.reason || "").trim().slice(0, 160);
+  return title && reason ? { title, reason } : null;
+}
+
 // English prompt (the model follows it best); title in the video's language, reason in Romanian.
 // The language is named explicitly when known: "same language as the transcript" alone made the
 // 7b model write Romanian titles for English videos.
@@ -234,7 +289,7 @@ function pickFinal(aiClips, ruleClips, count = 3) {
   const byQuality = (a, b) => (a.order !== undefined && b.order !== undefined ? a.order - b.order : b.score - a.score);
   for (const clip of [...aiClips].sort(byQuality)) {
     if (chosen.length < count && chosen.every((other) => !overlaps(other, clip))) {
-      chosen.push({ start: clip.start, end: clip.end, source: "ai", aiScore: clip.score, title: clip.title, reason: clip.reason, kind: clip.kind });
+      chosen.push({ start: clip.start, end: clip.end, source: "ai", aiScore: clip.score, title: clip.title, reason: clip.reason, kind: clip.kind, ...(clip.languageWarning ? { languageWarning: true } : {}) });
     }
   }
   for (const clip of [...ruleClips].sort((a, b) => b.score - a.score)) {
@@ -310,4 +365,4 @@ async function askOllama(prompt, { url = OLLAMA_URL, model = MODEL, timeoutMs = 
   return result.response;
 }
 
-module.exports = { buildLines, buildPrompt, parseAnswer, answerSchema, kindFromMeta, buildKindPrompt, parseKind, KIND_SCHEMA, KINDS, buildRankPrompt, rankCacheKey, parseRanking, pickFinal, chooseFinal, ollamaStatus, askOllama, timeLeft, askOrder, AI_BUDGET_MS, RANK_RESERVE_MS, ANSWER_TIMEOUT_MS, ANSWER_SCHEMA, RANK_SCHEMA, MIN_CLIP, MAX_CLIP, MODEL };
+module.exports = { buildLines, buildPrompt, parseAnswer, textLanguage, languageProblems, buildFixPrompt, parseFix, FIX_SCHEMA, answerSchema, kindFromMeta, buildKindPrompt, parseKind, KIND_SCHEMA, KINDS, buildRankPrompt, rankCacheKey, parseRanking, pickFinal, chooseFinal, ollamaStatus, askOllama, timeLeft, askOrder, AI_BUDGET_MS, RANK_RESERVE_MS, ANSWER_TIMEOUT_MS, ANSWER_SCHEMA, RANK_SCHEMA, MIN_CLIP, MAX_CLIP, MODEL };
