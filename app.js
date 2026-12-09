@@ -320,7 +320,7 @@ function rulesNote(project) {
 function createCard(project, clip) {
   const card = document.createElement("article");
   card.className = "clip-card";
-  const state = { zoom: clip.zoom, sat: clip.satisfyingOn, cut: clip.cutPauses === true, busy: false };
+  const state = { zoom: clip.zoom, pan: Number(clip.pan) || 0, sat: clip.satisfyingOn, cut: clip.cutPauses === true, busy: false };
   // Pause cutting needs Whisper word timings; clips from older projects get them on the first „Aplică”.
   const canCut = () => clip.wordsSource !== "youtube";
 
@@ -363,6 +363,7 @@ function createCard(project, clip) {
       <div class="clip-info">${info()}
         <div class="editor">
           <label class="zoom-row">Zoom <input class="zoom-input" type="range" min="0" max="100" step="1"> <span class="zoom-value"></span></label>
+          <label class="zoom-row pan-row">Încadrare <input class="pan-input" type="range" min="-100" max="100" step="1"> <span class="zoom-value pan-value"></span></label>
           <div class="sat-row">
             <label><input class="sat-input" type="checkbox"> Video jos</label>
             <button class="reroll-button">↻ Alt video</button>
@@ -385,6 +386,8 @@ function createCard(project, clip) {
     const zoomInput = $(".zoom-input", card);
     const satInput = $(".sat-input", card);
     zoomInput.value = Math.round(state.zoom * 100);
+    const panInput = $(".pan-input", card);
+    panInput.value = Math.round(state.pan * 100);
     satInput.checked = state.sat;
     const pauseInput = $(".pause-input", card);
     pauseInput.checked = state.cut && canCut();
@@ -408,6 +411,7 @@ function createCard(project, clip) {
     fg.addEventListener("ended", () => { bg.pause(); sat.pause(); play.textContent = "▶"; });
 
     zoomInput.addEventListener("input", () => { state.zoom = zoomInput.value / 100; layoutStage(); });
+    panInput.addEventListener("input", () => { state.pan = panInput.value / 100; layoutStage(); });
     satInput.addEventListener("change", async () => {
       state.sat = satInput.checked;
       if (state.sat && !clip.satisfying) await pickSatisfying();
@@ -415,7 +419,7 @@ function createCard(project, clip) {
     });
     $(".reroll-button", card).addEventListener("click", async () => { await pickSatisfying(); layoutStage(); });
     $(".apply-button", card).addEventListener("click", apply);
-    $(".cancel-button", card).addEventListener("click", () => { state.zoom = clip.zoom; state.sat = clip.satisfyingOn; state.cut = clip.cutPauses === true; showResult(); });
+    $(".cancel-button", card).addEventListener("click", () => { state.zoom = clip.zoom; state.pan = Number(clip.pan) || 0; state.sat = clip.satisfyingOn; state.cut = clip.cutPauses === true; showResult(); });
     layoutStage();
   }
 
@@ -428,7 +432,10 @@ function createCard(project, clip) {
     const fg = $(".stage-fg", card);
     const width = (size.w / box.w) * 100;
     const height = (size.h / box.h) * 100;
-    Object.assign(fg.style, { width: `${width}%`, height: `${height}%`, left: `${(100 - width) / 2}%`, top: `${(100 - height) / 2}%` });
+    // Wider than the box: the pan picks which part shows (same px offset as the ffmpeg crop).
+    const wider = size.w > box.w;
+    const left = wider ? -(Layout.panOffset(size.w, box.w, state.pan) / box.w) * 100 : (100 - width) / 2;
+    Object.assign(fg.style, { width: `${width}%`, height: `${height}%`, left: `${left}%`, top: `${(100 - height) / 2}%` });
     top.style.height = state.sat ? "50%" : "100%";
     const bottom = $(".stage-bottom", card);
     bottom.classList.toggle("hidden", !state.sat);
@@ -437,6 +444,12 @@ function createCard(project, clip) {
     if (state.sat && !$(".stage-fg", card).paused) sat.play();
     $(".stage-sub", card).classList.toggle("split", state.sat);
     $(".zoom-value", card).textContent = Math.round(state.zoom * 100);
+    // The pan only matters once the video is wider than the frame (zoom above "fit").
+    const panInput = $(".pan-input", card);
+    panInput.disabled = state.busy || !wider;
+    panInput.title = wider ? "" : "Mărește zoom-ul ca să poți muta încadrarea";
+    const panPercent = Math.round(state.pan * 100);
+    $(".pan-value", card).textContent = !wider ? "—" : panPercent === 0 ? "centru" : `${panPercent < 0 ? "stânga" : "dreapta"} ${Math.abs(panPercent)}`;
     $(".reroll-button", card).classList.toggle("hidden", !state.sat);
   }
 
@@ -445,6 +458,8 @@ function createCard(project, clip) {
     card.querySelectorAll(".editor input, .editor button").forEach((el) => { el.disabled = busy; });
     const pauseInput = $(".pause-input", card);
     if (pauseInput && !canCut()) pauseInput.disabled = true;
+    // Re-applies the pan slider's own rule (disabled while the video isn't wider than the frame).
+    if (!busy) layoutStage();
     const apply = $(".apply-button", card);
     if (apply) apply.textContent = busy && label ? label : "Aplică";
   }
@@ -473,7 +488,7 @@ function createCard(project, clip) {
     setError("");
     setBusy(true, "Se randează…");
     try {
-      const updated = await api("/api/render", { method: "POST", body: { id: project.id, clip: clip.n, zoom: state.zoom, satisfying: state.sat, cutPauses: state.cut && canCut() } });
+      const updated = await api("/api/render", { method: "POST", body: { id: project.id, clip: clip.n, zoom: state.zoom, pan: state.pan, satisfying: state.sat, cutPauses: state.cut && canCut() } });
       Object.assign(clip, updated);
       showResult();
     } catch (error) {
