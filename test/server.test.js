@@ -294,6 +294,26 @@ test("unclear metadata: one short AI call decides the kind for the whole video",
   for (const prompt of ollama.prompts) assert.match(prompt, /This video is a podcast \/ interview \/ talk/);
 });
 
+test("answers cached with an older candidate prompt (no promptVersion) are asked again on Reia", async () => {
+  ollama.mode = "up"; ollama.calls = 0; ollama.kind = "podcast";
+  setControl({ duration: 900 });
+  const first = await post("/api/process", { url: URL_A });
+  const total = ollama.calls;
+  const folder = path.join(DATA, first.body.id);
+  for (const name of fs.readdirSync(path.join(folder, "ai")).filter((n) => n.startsWith("candidate-"))) {
+    const entry = JSON.parse(fs.readFileSync(path.join(folder, "ai", name), "utf8"));
+    delete entry.promptVersion;
+    fs.writeFileSync(path.join(folder, "ai", name), JSON.stringify(entry));
+  }
+  const project = JSON.parse(fs.readFileSync(path.join(folder, "project.json"), "utf8"));
+  fs.writeFileSync(path.join(folder, "project.json"), JSON.stringify({ ...project, status: "failed", error: "x", clips: [] }));
+  ollama.calls = 0;
+  const resumed = await post(`/api/projects/${first.body.id}/resume`, {});
+  ollama.mode = "down";
+  assert.equal(resumed.status, 200, JSON.stringify(resumed.body));
+  assert.equal(ollama.calls, total, "every candidate asked again with the new prompt");
+});
+
 test("Reia keeps the video kind; answers cached for another kind are asked again", async () => {
   ollama.mode = "up"; ollama.calls = 0; ollama.kindCalls = 0; ollama.kind = "podcast";
   setControl({ duration: 900 });

@@ -118,6 +118,19 @@ test("buildPrompt names the title language explicitly when it is known", () => {
   assert.match(A.buildPrompt(LINES, {}), /same language as the transcript/);
 });
 
+test("buildPrompt has no example reason to copy (#39), only the rule: Romanian, own words, this moment", () => {
+  const prompt = A.buildPrompt(LINES, { language: "en" });
+  assert.doesNotMatch(prompt, /Reacție amuzantă la o greșeală neașteptată/);
+  assert.doesNotMatch(prompt, /e\.g\./);
+  assert.match(prompt, /reason[^\n]*Romanian/);
+  assert.match(prompt, /own words/i);
+  assert.match(prompt, /specific to this moment/i);
+});
+
+test("PROMPT_VERSION is a positive integer (stored with every cached candidate answer)", () => {
+  assert.ok(Number.isInteger(A.PROMPT_VERSION) && A.PROMPT_VERSION >= 2, String(A.PROMPT_VERSION));
+});
+
 test("buildPrompt asks for a 30–45 s target inside the 20–50 s limits", () => {
   assert.match(A.buildPrompt(LINES, { language: "en" }), /aim for 30.45 seconds/i);
 });

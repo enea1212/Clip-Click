@@ -496,7 +496,8 @@ async function chooseMoments(project, folder, words) {
       let clip;
       // The loudness hint is part of the question: an answer given without it is asked again.
       // So is the video's kind (#14): answers given for another kind (or none) are asked again.
-      if (cached && cached.start === candidate.start && cached.end === candidate.end && cached.loudAt === candidate.loudAt && (cached.videoKind ?? null) === videoKind) {
+      // And the prompt's wording (PROMPT_VERSION): answers to an older prompt are asked again.
+      if (cached && cached.start === candidate.start && cached.end === candidate.end && cached.loudAt === candidate.loudAt && (cached.videoKind ?? null) === videoKind && cached.promptVersion === AI.PROMPT_VERSION) {
         ({ clip } = cached);
       } else {
         const timeoutMs = AI.timeLeft(deadline, Date.now(), AI.RANK_RESERVE_MS);
@@ -507,7 +508,7 @@ async function chooseMoments(project, folder, words) {
           clip = lines.length ? AI.parseAnswer(await AI.askOllama(AI.buildPrompt(lines, { language, loudAt: candidate.loudAt, kind: videoKind }), { timeoutMs, schema: AI.answerSchema(videoKind) }), lines, videoKind) : null;
           // Only real answers are cached (an unusable answer too, as null): a timeout or a crashed
           // Ollama is retried on „Reia” instead of being remembered as "no moment here".
-          P.writeJsonAtomic(file, { start: candidate.start, end: candidate.end, loudAt: candidate.loudAt, videoKind, clip });
+          P.writeJsonAtomic(file, { start: candidate.start, end: candidate.end, loudAt: candidate.loudAt, videoKind, promptVersion: AI.PROMPT_VERSION, clip });
         } catch (error) {
           console.warn(`[ai] candidatul ${index + 1}: ${error.message}`);
           clip = null;

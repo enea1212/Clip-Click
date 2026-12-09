@@ -163,6 +163,10 @@ function parseFix(raw) {
 // English prompt (the model follows it best); title in the video's language, reason in Romanian.
 // The language is named explicitly when known: "same language as the transcript" alone made the
 // 7b model write Romanian titles for English videos.
+// Bumped whenever the candidate prompt's wording changes: cached answers (ai/candidate-N.json)
+// from an older prompt are asked again. 2 = no example reason (#39).
+const PROMPT_VERSION = 2;
+
 // kind (known for the whole video): named, and only its rules are given; unknown: the model decides.
 function buildPrompt(lines, { language, loudAt, kind } = {}) {
   const languageName = LANGUAGE_NAMES[String(language || "").slice(0, 2)];
@@ -180,8 +184,10 @@ function buildPrompt(lines, { language, loudAt, kind } = {}) {
     "moment) and must start and end at whole lines.",
     `Reply in JSON with: ${known ? "" : "kind; "}score (0-10, how good this moment is as a Short; be strict, 5 is average);`,
     `start_line and end_line (the line numbers in brackets, inclusive); ${titleRule};`,
-    "reason (why this moment works, max 15 words). The reason MUST be written in Romanian (limba română),",
-    "whatever the language of the transcript, e.g. \"Reacție amuzantă la o greșeală neașteptată.\"",
+    // No example reason (#39): the model copied it on 5 of 19 candidates, even on moments that had
+    // no mistake in them. An English reason is caught by the language check (#15) and asked again.
+    "reason (why this moment works, max 15 words, in your own words and specific to this moment).",
+    "The reason MUST be written in Romanian (limba română), whatever the language of the transcript.",
     "",
     // Candidates chosen for a loudness peak: tell the model, since the transcript can't show it.
     ...(loudAt !== undefined ? [`Note: the audio gets suddenly loud around ${mmss(loudAt)} (possible shouting, laughter or a big reaction).`] : []),
@@ -365,4 +371,4 @@ async function askOllama(prompt, { url = OLLAMA_URL, model = MODEL, timeoutMs = 
   return result.response;
 }
 
-module.exports = { buildLines, buildPrompt, parseAnswer, textLanguage, languageProblems, buildFixPrompt, parseFix, FIX_SCHEMA, answerSchema, kindFromMeta, buildKindPrompt, parseKind, KIND_SCHEMA, KINDS, buildRankPrompt, rankCacheKey, parseRanking, pickFinal, chooseFinal, ollamaStatus, askOllama, timeLeft, askOrder, AI_BUDGET_MS, RANK_RESERVE_MS, ANSWER_TIMEOUT_MS, ANSWER_SCHEMA, RANK_SCHEMA, MIN_CLIP, MAX_CLIP, MODEL };
+module.exports = { PROMPT_VERSION, buildLines, buildPrompt, parseAnswer, textLanguage, languageProblems, buildFixPrompt, parseFix, FIX_SCHEMA, answerSchema, kindFromMeta, buildKindPrompt, parseKind, KIND_SCHEMA, KINDS, buildRankPrompt, rankCacheKey, parseRanking, pickFinal, chooseFinal, ollamaStatus, askOllama, timeLeft, askOrder, AI_BUDGET_MS, RANK_RESERVE_MS, ANSWER_TIMEOUT_MS, ANSWER_SCHEMA, RANK_SCHEMA, MIN_CLIP, MAX_CLIP, MODEL };
