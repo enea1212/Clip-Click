@@ -53,25 +53,77 @@ const ANSWER_SCHEMA = {
   required: ["kind", "score", "start_line", "end_line", "title", "reason"],
 };
 
+// Once the video's kind is known (#14), the model no longer answers it for every candidate.
+function answerSchema(kind) {
+  if (!KINDS.includes(kind)) return ANSWER_SCHEMA;
+  const { kind: _omit, ...properties } = ANSWER_SCHEMA.properties;
+  return { ...ANSWER_SCHEMA, properties, required: ANSWER_SCHEMA.required.filter((name) => name !== "kind") };
+}
+
+const KIND_NAMES = { stream: "a gaming / live stream", podcast: "a podcast / interview / talk", other: "neither a stream nor a podcast" };
+const KIND_RULES = {
+  stream: "Good moments for a stream: strong reactions, funny moments, spectacular fails or wins, great one-liners.",
+  podcast: "Good moments for a podcast: a strong idea said briefly, a story with an ending, a controversial opinion, clear advice.",
+  other: "Good moments: something funny or surprising, a strong idea said briefly, a story with an ending, clear advice.",
+};
+
+// --- The video's kind, decided once per video (#14) --------------------------------------
+// Guessed per 75 s piece, the kind changed inside one video (GTA stream: 6 stream, 2 podcast,
+// 2 other). yt-dlp's metadata settles streams for free; otherwise one short AI call decides.
+
+// "stream" when the metadata says so, null when it's unclear (the AI decides).
+function kindFromMeta(meta) {
+  if (!meta) return null;
+  if (["is_live", "was_live", "post_live"].includes(meta.live_status) || meta.was_live === true) return "stream";
+  if ((meta.categories || []).includes("Gaming")) return "stream";
+  return null;
+}
+
+const KIND_SCHEMA = { type: "object", properties: { kind: { type: "string", enum: KINDS } }, required: ["kind"] };
+
+// Title + three ~60-word pieces at 1/4, 1/2 and 3/4 of the speech: the start is often an intro
+// or a quiet stream warm-up that looks like a podcast.
+function buildKindPrompt(title, words, pieceWords = 60) {
+  const pieces = [0.25, 0.5, 0.75].map((at) => {
+    const from = Math.floor(words.length * at);
+    return words.slice(from, from + pieceWords).map((word) => word.word).join(" ");
+  }).filter(Boolean);
+  return [
+    "What kind of video is this? \"stream\" (gaming or live stream), \"podcast\" (podcast, interview or talk) or \"other\".",
+    "Reply in JSON: {\"kind\": ...}.",
+    "",
+    `Title: ${title || "(unknown)"}`,
+    ...pieces.map((piece, index) => `Excerpt ${index + 1}: ${piece}`),
+  ].join("\n");
+}
+
+function parseKind(raw) {
+  let answer = raw;
+  if (typeof answer === "string") { try { answer = JSON.parse(answer); } catch { return null; } }
+  return answer && KINDS.includes(answer.kind) ? answer.kind : null;
+}
+
 const LANGUAGE_NAMES = { en: "English", ro: "Romanian", de: "German", fr: "French", es: "Spanish", it: "Italian" };
 
 // English prompt (the model follows it best); title in the video's language, reason in Romanian.
 // The language is named explicitly when known: "same language as the transcript" alone made the
 // 7b model write Romanian titles for English videos.
-function buildPrompt(lines, { language, loudAt } = {}) {
+// kind (known for the whole video): named, and only its rules are given; unknown: the model decides.
+function buildPrompt(lines, { language, loudAt, kind } = {}) {
   const languageName = LANGUAGE_NAMES[String(language || "").slice(0, 2)];
   const titleRule = languageName
     ? `title (a catchy Short title, max 12 words). The title MUST be written in ${languageName}, the language of the transcript`
     : "title (a catchy Short title in the same language as the transcript, max 12 words)";
+  const known = KINDS.includes(kind);
   return [
     "You choose the single best moment for a YouTube Short from a piece of a longer video.",
-    "First decide what kind of video it is: \"stream\" (gaming/live stream), \"podcast\" (podcast/interview/talk) or \"other\".",
-    "Good moments for a stream: strong reactions, funny moments, spectacular fails or wins, great one-liners.",
-    "Good moments for a podcast: a strong idea said briefly, a story with an ending, a controversial opinion, clear advice.",
+    ...(known
+      ? [`This video is ${KIND_NAMES[kind]}.`, KIND_RULES[kind]]
+      : ["First decide what kind of video it is: \"stream\" (gaming/live stream), \"podcast\" (podcast/interview/talk) or \"other\".", KIND_RULES.stream, KIND_RULES.podcast]),
     "Always: the clip must make sense on its own without context and must hook the viewer in the first 2-3 seconds.",
     "The clip must be between 20 and 50 seconds long (aim for 30-45 seconds: long enough to tell the whole",
     "moment) and must start and end at whole lines.",
-    "Reply in JSON with: kind; score (0-10, how good this moment is as a Short; be strict, 5 is average);",
+    `Reply in JSON with: ${known ? "" : "kind; "}score (0-10, how good this moment is as a Short; be strict, 5 is average);`,
     `start_line and end_line (the line numbers in brackets, inclusive); ${titleRule};`,
     "reason (why this moment works, max 15 words). The reason MUST be written in Romanian (limba română),",
     "whatever the language of the transcript, e.g. \"Reacție amuzantă la o greșeală neașteptată.\"",
@@ -87,7 +139,8 @@ const span = (lines, s, e) => lines[e].end + TAIL - Math.max(0, lines[s].start -
 
 // Validates the model's answer against the lines; widens a too-short span and trims a too-long
 // one by whole lines (staying close to what the model chose). Returns a clip or null.
-function parseAnswer(raw, lines) {
+// kind: the video's kind when known (#14); it wins over whatever the model said.
+function parseAnswer(raw, lines, kind) {
   let answer = raw;
   if (typeof answer === "string") { try { answer = JSON.parse(answer); } catch { return null; } }
   if (!answer || typeof answer !== "object") return null;
@@ -114,7 +167,7 @@ function parseAnswer(raw, lines) {
   }
   if (span(lines, s, e) < MIN_CLIP) return null;
   return {
-    kind: KINDS.includes(answer.kind) ? answer.kind : "other",
+    kind: KINDS.includes(kind) ? kind : KINDS.includes(answer.kind) ? answer.kind : "other",
     score: Math.min(10, Math.max(0, answer.score)),
     start: round(Math.max(0, lines[s].start - LEAD)),
     end: round(lines[e].end + TAIL),
@@ -257,4 +310,4 @@ async function askOllama(prompt, { url = OLLAMA_URL, model = MODEL, timeoutMs = 
   return result.response;
 }
 
-module.exports = { buildLines, buildPrompt, parseAnswer, buildRankPrompt, rankCacheKey, parseRanking, pickFinal, chooseFinal, ollamaStatus, askOllama, timeLeft, askOrder, AI_BUDGET_MS, RANK_RESERVE_MS, ANSWER_TIMEOUT_MS, ANSWER_SCHEMA, RANK_SCHEMA, MIN_CLIP, MAX_CLIP, MODEL };
+module.exports = { buildLines, buildPrompt, parseAnswer, answerSchema, kindFromMeta, buildKindPrompt, parseKind, KIND_SCHEMA, KINDS, buildRankPrompt, rankCacheKey, parseRanking, pickFinal, chooseFinal, ollamaStatus, askOllama, timeLeft, askOrder, AI_BUDGET_MS, RANK_RESERVE_MS, ANSWER_TIMEOUT_MS, ANSWER_SCHEMA, RANK_SCHEMA, MIN_CLIP, MAX_CLIP, MODEL };

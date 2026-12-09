@@ -34,6 +34,12 @@ const fakeOllama = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
     if (req.url === "/api/tags") { res.end(JSON.stringify({ models: [{ name: "qwen2.5:7b" }] })); return; }
     const request = JSON.parse(body);
+    if (request.format?.required?.length === 1 && request.format.required[0] === "kind") {
+      // Video kind call (#14): ollama.kind, default "podcast".
+      ollama.kindCalls = (ollama.kindCalls || 0) + 1;
+      res.end(JSON.stringify({ response: JSON.stringify({ kind: ollama.kind || "podcast" }) }));
+      return;
+    }
     if (request.format?.required?.includes("order")) {
       // Ranking pass: best = the first candidate listed (so it differs from the per-candidate scores).
       ollama.rankCalls = (ollama.rankCalls || 0) + 1;
@@ -256,6 +262,61 @@ test("AI picks the moments: titles, reasons, 20–50 s clips, rank by the AI's r
   assert.equal(ollama.rankOptions?.num_ctx, undefined);
 });
 
+test("a live stream: the kind comes from the metadata, no extra AI call, same kind in every prompt", async () => {
+  ollama.mode = "up"; ollama.calls = 0; ollama.kindCalls = 0; ollama.prompts = [];
+  setControl({ duration: 900, liveStatus: "was_live", categories: ["Gaming"] });
+  const { status, body } = await post("/api/process", { url: URL_A });
+  ollama.mode = "down";
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.equal(body.videoKind, "stream");
+  assert.equal(ollama.kindCalls, 0);
+  assert.ok(ollama.prompts.length >= 3);
+  for (const prompt of ollama.prompts) {
+    assert.match(prompt, /This video is a gaming \/ live stream/);
+    assert.doesNotMatch(prompt, /Good moments for a podcast/);
+  }
+});
+
+test("unclear metadata: one short AI call decides the kind for the whole video", async () => {
+  ollama.mode = "up"; ollama.calls = 0; ollama.kindCalls = 0; ollama.prompts = []; ollama.kind = "podcast";
+  setControl({ duration: 900 });
+  const { status, body } = await post("/api/process", { url: URL_A });
+  ollama.mode = "down";
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.equal(ollama.kindCalls, 1);
+  assert.equal(body.videoKind, "podcast");
+  for (const prompt of ollama.prompts) assert.match(prompt, /This video is a podcast \/ interview \/ talk/);
+});
+
+test("Reia keeps the video kind; answers cached for another kind are asked again", async () => {
+  ollama.mode = "up"; ollama.calls = 0; ollama.kindCalls = 0; ollama.kind = "podcast";
+  setControl({ duration: 900 });
+  const first = await post("/api/process", { url: URL_A });
+  const total = ollama.calls;
+  const folder = path.join(DATA, first.body.id);
+  const fail = (extra = {}) => {
+    const project = JSON.parse(fs.readFileSync(path.join(folder, "project.json"), "utf8"));
+    fs.writeFileSync(path.join(folder, "project.json"), JSON.stringify({ ...project, status: "failed", error: "x", clips: [], ...extra }));
+  };
+
+  fail();
+  setControl({ duration: 900 });
+  ollama.calls = 0; ollama.kindCalls = 0;
+  const again = await post(`/api/projects/${first.body.id}/resume`, {});
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  assert.equal(ollama.kindCalls, 0, "kind not asked again");
+  assert.equal(calls().filter((line) => line.includes("--dump-json")).length, 0, "metadata not read again");
+  assert.equal(ollama.calls, 0, "same kind: every answer comes from the cache");
+
+  fail({ videoKind: "stream" });
+  ollama.calls = 0; ollama.prompts = [];
+  const changed = await post(`/api/projects/${first.body.id}/resume`, {});
+  ollama.mode = "down";
+  assert.equal(changed.status, 200, JSON.stringify(changed.body));
+  assert.equal(ollama.calls, total, "another kind: every candidate asked again");
+  for (const prompt of ollama.prompts) assert.match(prompt, /gaming \/ live stream/);
+});
+
 test("Ollama down: rules choose, the project still finishes, with a note", async () => {
   ollama.mode = "down";
   setControl({ duration: 900 });
@@ -312,7 +373,8 @@ test("Alege din nou cu AI: refused while Ollama is down (clips untouched), works
   ollama.mode = "down";
   assert.equal(redone.status, 200, JSON.stringify(redone.body));
   assert.equal(redone.body.selection, "ai");
-  const downloads = calls().filter((line) => line.startsWith("python -m yt_dlp"));
+  // The metadata read for the video kind (--dump-json) downloads nothing.
+  const downloads = calls().filter((line) => line.startsWith("python -m yt_dlp") && !line.includes("--dump-json"));
   assert.equal(downloads.filter((line) => !line.includes("--download-sections")).length, 0, "no audio re-download");
   assert.equal(downloads.length, 3, "one video section per new moment");
   for (const clip of made.body.clips) assert.equal(fs.existsSync(path.join(DATA, made.body.id, clip.video.split("/").pop())), false, "old clip files removed");

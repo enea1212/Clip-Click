@@ -408,6 +408,31 @@ async function rankWithAi(project, aiDir, aiClips, words, timeoutMs) {
   if (Array.isArray(order)) order.forEach((clipIndex, position) => { if (aiClips[clipIndex]) aiClips[clipIndex].order = position; });
 }
 
+// The video's kind (stream / podcast / other), decided once per video and kept in project.json
+// (#14): yt-dlp's metadata when it's clear (a past live stream, Gaming), otherwise one short AI
+// call on the title + pieces of the transcript. null if neither works: then each candidate's
+// prompt lets the model decide, as before. „Reia” and „Alege din nou cu AI” reuse the saved kind.
+async function videoKindOf(project, words, deadline) {
+  if (AI.KINDS.includes(project.videoKind)) return project.videoKind;
+  let meta = null;
+  try {
+    meta = JSON.parse(await run("python", ["-m", "yt_dlp", "--no-playlist", "--no-warnings", "--skip-download", "--dump-json", project.url], { windowsHide: true }));
+  } catch (error) {
+    console.warn(`[ai] metadatele pentru tipul videoului: ${error.message}`);
+  }
+  let kind = AI.kindFromMeta(meta);
+  const timeoutMs = AI.timeLeft(deadline, Date.now(), AI.RANK_RESERVE_MS);
+  if (!kind && words.length && timeoutMs > 0) {
+    try {
+      kind = AI.parseKind(await AI.askOllama(AI.buildKindPrompt(project.title || meta?.title, words), { schema: AI.KIND_SCHEMA, timeoutMs }));
+    } catch (error) {
+      console.warn(`[ai] tipul videoului: ${error.message}`);
+    }
+  }
+  if (kind) saveStage(project, { videoKind: kind });
+  return kind || null;
+}
+
 // Stage "choosing": the AI scores 10 rule-preselected candidates (each answer saved in ai/, so
 // „Reia” only asks for the missing ones); the best 3 AI clips win, rules fill any gap. If the AI
 // isn't available the rules choose, exactly as before — processing never fails because of it.
@@ -430,6 +455,7 @@ async function chooseMoments(project, folder, words) {
     let outOfTime = false;
     // The budget starts here (after the loudness analysis); cached answers cost nothing.
     const deadline = Date.now() + AI.AI_BUDGET_MS;
+    const videoKind = await videoKindOf(project, words, deadline);
     for (const index of AI.askOrder(candidates)) {
       const candidate = candidates[index];
       const file = path.join(aiDir, `candidate-${index}.json`);
@@ -437,7 +463,8 @@ async function chooseMoments(project, folder, words) {
       const cached = readJsonOrNull(file);
       let clip;
       // The loudness hint is part of the question: an answer given without it is asked again.
-      if (cached && cached.start === candidate.start && cached.end === candidate.end && cached.loudAt === candidate.loudAt) {
+      // So is the video's kind (#14): answers given for another kind (or none) are asked again.
+      if (cached && cached.start === candidate.start && cached.end === candidate.end && cached.loudAt === candidate.loudAt && (cached.videoKind ?? null) === videoKind) {
         ({ clip } = cached);
       } else {
         const timeoutMs = AI.timeLeft(deadline, Date.now(), AI.RANK_RESERVE_MS);
@@ -445,10 +472,10 @@ async function chooseMoments(project, folder, words) {
         saveStage(project, { aiProgress: { done, total: candidates.length, deadline } });
         const lines = AI.buildLines(words, candidate.start, candidate.end);
         try {
-          clip = lines.length ? AI.parseAnswer(await AI.askOllama(AI.buildPrompt(lines, { language, loudAt: candidate.loudAt }), { timeoutMs }), lines) : null;
+          clip = lines.length ? AI.parseAnswer(await AI.askOllama(AI.buildPrompt(lines, { language, loudAt: candidate.loudAt, kind: videoKind }), { timeoutMs, schema: AI.answerSchema(videoKind) }), lines, videoKind) : null;
           // Only real answers are cached (an unusable answer too, as null): a timeout or a crashed
           // Ollama is retried on „Reia” instead of being remembered as "no moment here".
-          P.writeJsonAtomic(file, { start: candidate.start, end: candidate.end, loudAt: candidate.loudAt, clip });
+          P.writeJsonAtomic(file, { start: candidate.start, end: candidate.end, loudAt: candidate.loudAt, videoKind, clip });
         } catch (error) {
           console.warn(`[ai] candidatul ${index + 1}: ${error.message}`);
           clip = null;
