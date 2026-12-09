@@ -176,7 +176,7 @@ async function clipWordsFor(folder, clip, fallbackWords, language, source = "sou
 
 // Renders one clip and returns the fields to store; the caller saves them.
 // With cutPauses the silences are removed (needs Whisper timings) and the clip gets shorter.
-async function renderClip(project, clip, words, { zoom, split, cutPauses = false }) {
+async function renderClip(project, clip, words, { zoom, pan = 0, split, cutPauses = false }) {
   const folder = folderOf(project.id);
   const subtitles = `captions-${clip.n}.ass`;
   const output = `short-${clip.n}-${Date.now()}.mp4`;
@@ -197,7 +197,7 @@ async function renderClip(project, clip, words, { zoom, split, cutPauses = false
   const { file: sourceFile, offset: sourceOffset } = clipSourceOf(project, clip);
   try {
     await run("ffmpeg", clipArgs({
-      start: clip.start - sourceOffset, end: clip.end - sourceOffset, srcW: project.sourceWidth, srcH: project.sourceHeight, zoom, split, subtitles, output, sourceFile,
+      start: clip.start - sourceOffset, end: clip.end - sourceOffset, srcW: project.sourceWidth, srcH: project.sourceHeight, zoom, pan, split, subtitles, output, sourceFile,
       satisfyingPath: split ? path.join(SATISFYING_DIR, clip.satisfying.file) : undefined,
       satisfyingStart: split ? clip.satisfying.start : undefined,
       segments,
@@ -206,7 +206,7 @@ async function renderClip(project, clip, words, { zoom, split, cutPauses = false
     fs.rmSync(path.join(folder, output), { force: true });
     throw error;
   }
-  return { video: publicPath(project.id, output), zoom, satisfyingOn: split, cutPauses: Boolean(segments), duration };
+  return { video: publicPath(project.id, output), zoom, pan, satisfyingOn: split, cutPauses: Boolean(segments), duration };
 }
 
 function removePublicFile(id, publicUrl) {
@@ -544,7 +544,7 @@ async function chooseMoments(project, folder, words) {
       time: `${timestamp(clip.start)} — ${timestamp(clip.end)}`,
       rank: clip.rank, source: clip.source, title: clip.title, reason: clip.reason, aiScore: clip.aiScore, ...(clip.languageWarning ? { languageWarning: true } : {}),
       caption: captionOf(clip),
-      zoom: 1, satisfyingOn: false, satisfying: null, video: null, raw: null,
+      zoom: 1, pan: 0, satisfyingOn: false, satisfying: null, video: null, raw: null,
     })),
   });
 }
@@ -702,10 +702,12 @@ async function chooseSatisfying({ id, clip: n }) {
   });
 }
 
-async function rerender({ id, clip: n, zoom, satisfying, cutPauses }) {
+async function rerender({ id, clip: n, zoom, pan, satisfying, cutPauses }) {
   const project = loadProject(id);
   clipOf(project, n);
   if (typeof zoom !== "number" || !(zoom >= 0 && zoom <= 1)) throw new UserError("Zoom invalid.");
+  // Pan (#16): -1 = left … 1 = right. Left out (an older page): the clip keeps its own.
+  if (pan !== undefined && (typeof pan !== "number" || !(pan >= -1 && pan <= 1))) throw new UserError("Încadrare invalidă.");
   const split = satisfying === true;
   if (cutPauses !== undefined && typeof cutPauses !== "boolean") throw new UserError("Valoare invalidă pentru tăierea pauzelor.");
   return withLock(`${id}:${n}`, "Clipul se randează deja.", async () => {
@@ -732,7 +734,7 @@ async function rerender({ id, clip: n, zoom, satisfying, cutPauses }) {
     const wantCut = typeof cutPauses === "boolean" ? cutPauses : clip.cutPauses === true;
     if (wantCut && clip.wordsSource !== "whisper") throw new UserError("Necesită transcriere Whisper.");
     const previous = clip.video;
-    const updated = P.updateClip(DATA_DIR, id, n, await renderClip(fresh, clip, words, { zoom, split, cutPauses: wantCut }));
+    const updated = P.updateClip(DATA_DIR, id, n, await renderClip(fresh, clip, words, { zoom, pan: pan ?? (Number(clip.pan) || 0), split, cutPauses: wantCut }));
     removePublicFile(id, previous);
     return updated;
   });

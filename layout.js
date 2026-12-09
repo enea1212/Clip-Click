@@ -1,5 +1,5 @@
 // Shared by the server (ffmpeg filter) and the browser preview (window.Layout),
-// so both use exactly the same zoom formula.
+// so both use exactly the same zoom and pan formulas.
 (function () {
   const CANVAS = { w: 1080, h: 1920 };
 
@@ -20,6 +20,16 @@
 
   const num = (value) => String(Math.round(value * 1000) / 1000);
 
+  // Horizontal pan (#16): where the crop starts in the scaled video, in px (even, for x264).
+  // -1 = its left edge, 0 = centred (also for old projects without a pan), 1 = its right edge.
+  // Only moves anything when the scaled video is wider than the box (zoom above "fit").
+  function panOffset(scaledW, boxW, pan) {
+    const room = Math.max(0, scaledW - boxW);
+    const value = Number(pan);
+    const p = Number.isFinite(value) ? Math.min(1, Math.max(-1, value)) : 0;
+    return Math.round((room * (p + 1)) / 4) * 2;
+  }
+
   // Optional pause cutting: keep only the speech segments (video + audio) and join them;
   // the layout then reads [cv] instead of the raw source, and the audio comes from [ca].
   function cutParts(segments) {
@@ -34,15 +44,17 @@
     return parts;
   }
 
-  function buildFilter({ srcW, srcH, zoom, split, subtitles, segments }) {
+  function buildFilter({ srcW, srcH, zoom, pan, split, subtitles, segments }) {
     const box = boxFor(split);
     const size = zoomSize(srcW, srcH, box.w, box.h, zoom);
+    const cropW = Math.min(size.w, box.w);
+    const cropH = Math.min(size.h, box.h);
     const cut = Array.isArray(segments) && segments.length > 0;
     const parts = [
       ...(cut ? cutParts(segments) : []),
       `${cut ? "[cv]" : "[0:v]"}split[a][b]`,
       `[a]scale=${box.w}:${box.h}:force_original_aspect_ratio=increase,crop=${box.w}:${box.h},boxblur=20:2,eq=brightness=-0.12[bg]`,
-      `[b]scale=${size.w}:${size.h},crop=${Math.min(size.w, box.w)}:${Math.min(size.h, box.h)}[fg]`,
+      `[b]scale=${size.w}:${size.h},crop=${cropW}:${cropH}:${panOffset(size.w, box.w, pan)}:${Math.round((size.h - cropH) / 4) * 2}[fg]`,
     ];
     if (split) {
       parts.push("[bg][fg]overlay=(W-w)/2:(H-h)/2[top]");
@@ -54,7 +66,7 @@
     return parts.join(";");
   }
 
-  const api = { CANVAS, boxFor, zoomSize, buildFilter, num };
+  const api = { CANVAS, boxFor, zoomSize, panOffset, buildFilter, num };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.Layout = api;
 })();

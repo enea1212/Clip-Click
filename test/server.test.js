@@ -527,6 +527,31 @@ test("partial downloads: audio first, then only the 3 chosen sections (±5 s); c
   assert.ok(calls().some((line) => line.startsWith("ffmpeg") && line.includes("-i segment-2.mp4")));
 });
 
+test("pan (#16): /api/render saves it per clip and sends it to the ffmpeg crop; invalid pan refused", async () => {
+  ollama.mode = "down";
+  setControl({ duration: 900 });
+  const { body } = await post("/api/process", { url: URL_A });
+  assert.equal(body.clips[0].pan, 0, "new clips start centred");
+  setControl({ duration: 900 });
+  const left = await post("/api/render", { id: body.id, clip: 1, zoom: 1, pan: -1, satisfying: false });
+  assert.equal(left.status, 200, JSON.stringify(left.body));
+  assert.equal(left.body.pan, -1);
+  assert.equal((await get(`/api/projects/${body.id}`)).clips[0].pan, -1, "saved in project.json");
+  assert.ok(calls().some((line) => line.startsWith("ffmpeg") && line.includes("crop=1080:1920:0:0[fg]")), calls().join("\n"));
+
+  // Without a pan (an older page), the clip keeps the one it has.
+  setControl({ duration: 900 });
+  const kept = await post("/api/render", { id: body.id, clip: 1, zoom: 1, satisfying: false });
+  assert.equal(kept.status, 200, JSON.stringify(kept.body));
+  assert.equal(kept.body.pan, -1);
+
+  for (const pan of [2, -1.5, "left", null]) {
+    const refused = await post("/api/render", { id: body.id, clip: 1, zoom: 1, pan, satisfying: false });
+    assert.equal(refused.status, 400, `${pan}: ${JSON.stringify(refused.body)}`);
+    assert.match(refused.body.error, /Încadrare invalidă/);
+  }
+});
+
 test("Reia after a failed section download fetches only the missing sections", async () => {
   ollama.mode = "down";
   const flag = path.join(work, "section-fail-once");

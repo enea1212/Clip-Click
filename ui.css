@@ -15,6 +15,8 @@
 .zoom-row{display:flex;align-items:center;gap:8px;font-size:11px;color:#c5c7bc}
 .zoom-row input{flex:1;accent-color:var(--lime)}
 .zoom-value{font:10px var(--mono);color:var(--lime);min-width:24px;text-align:right}
+.pan-value{min-width:64px}
+.zoom-row input:disabled{opacity:.4}
 .sat-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#c5c7bc}
 .sat-row label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .sat-row input{accent-color:var(--lime)}

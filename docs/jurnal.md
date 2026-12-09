@@ -124,6 +124,7 @@
 - #13: clasarea AI primește tot textul clipurilor (max. 200 de cuvinte pe clip), iar cheia din `ranking.json` include promptul. Măsurat cu Ollama real: TED 38 → ~50 s, GTA 56 → ~85 s. `num_ctx` 8192 respins: contextul implicit de 4096 ajunge, iar schimbarea lui reîncarcă modelul (~8 s). 216 teste.
 - #14: tipul videoului o dată pe video: metadate yt-dlp (live/Gaming → stream), altfel un apel AI pe titlu + 3 fragmente; salvat în `videoKind`, intră în cache-ul candidaților. Real: TED → podcast (30,5 s), GTA → stream din metadate. 225 de teste.
 - #15: verificarea limbii titlului (cuvinte frecvente + diacritice), o reîntrebare scurtă, apoi marcaj „titlu de verificat” pe card. Real: 4/19 greșite pe TED + GTA, toate reparate de reîntrebare (27–63 s). Observat: AI-ul copiază exemplul de motiv din prompt (5/19). 235 de teste.
-**Decizii:** Enea lucrează singur la proiect (Enea); tipul videoului — metadate, apoi AI dacă nu e clar (Enea); titlu în limba greșită — reîntrebare, apoi marcaj (Enea).
-**Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`; un „Reia” reîntreabă acum toți candidații); apoi #16.
+- #16: slider „Încadrare” (stânga/dreapta) în editor, aceeași formulă (`panOffset`) în previzualizare și în ffmpeg. Verificat pe o copie a proiectului GTA (50/50, zoom 100, „stânga 100”): cadrul din previzualizare = cadrul randat, camera streamerului din colț intră în cadru. 241 de teste.
+**Decizii:** Enea lucrează singur la proiect (Enea); tipul videoului — metadate, apoi AI dacă nu e clar (Enea); titlu în limba greșită — reîntrebare, apoi marcaj (Enea); încadrare doar orizontală (Claude).
+**Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`; un „Reia” reîntreabă acum toți candidații). Issue-urile #13–#16 sunt toate rezolvate.
 **Conversație:** sesiune Claude Code în VS Code (d:\AI_SLOP).
