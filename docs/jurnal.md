@@ -121,7 +121,8 @@
 - Agensi: firmă reală (Amsterdam, Antler), 70% pentru creator, uneltele plătite (Kling etc.) le plătește cumpărătorul, fără parte pentru creator. ClipClick nu se potrivește: regulile lor interzic skill-urile care merg doar printr-un server propriu și dependențele incluse → nerecomandat.
 - PR #33 (contextul din 2026-11-27) intrat în `main`.
 - Enea lucrează singur: `CONTRIBUTING.md` simplificat (fără review de la celălalt și fără responsabil pe issue), `CLAUDE.md` adus la zi; #13–#16 rămân sarcini deschise.
-**Decizii:** Enea lucrează singur la proiect (Enea).
 - #13: clasarea AI primește tot textul clipurilor (max. 200 de cuvinte pe clip), iar cheia din `ranking.json` include promptul. Măsurat cu Ollama real: TED 38 → ~50 s, GTA 56 → ~85 s. `num_ctx` 8192 respins: contextul implicit de 4096 ajunge, iar schimbarea lui reîncarcă modelul (~8 s). 216 teste.
-**Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`); apoi #14.
+- #14: tipul videoului o dată pe video: metadate yt-dlp (live/Gaming → stream), altfel un apel AI pe titlu + 3 fragmente; salvat în `videoKind`, intră în cache-ul candidaților. Real: TED → podcast (30,5 s), GTA → stream din metadate. 225 de teste.
+**Decizii:** Enea lucrează singur la proiect (Enea); tipul videoului — metadate, apoi AI dacă nu e clar (Enea).
+**Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`; un „Reia” reîntreabă acum toți candidații); apoi #15.
 **Conversație:** sesiune Claude Code în VS Code (d:\AI_SLOP).

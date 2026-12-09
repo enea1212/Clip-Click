@@ -1,7 +1,7 @@
 // Stand-in for yt-dlp, ffmpeg, ffprobe and transcribe.py in the server tests.
 // Usage (from proc.js when CLIPTREI_FAKE_TOOLS is set): node fake-tools.js <command> <args...>
 // Behaviour is steered by the JSON file in CLIPTREI_FAKE_CONTROL (re-read on every call):
-//   { duration, noSubs, noWhisper, downloadFails, transcribeFailOnce, slowDownloadMs, slowRenderMs }
+//   { duration, liveStatus, categories, noSubs, noWhisper, downloadFails, transcribeFailOnce, slowDownloadMs, slowRenderMs }
 // Every call is appended to <control>.log so tests can check what ran.
 const fs = require("node:fs");
 const path = require("node:path");
@@ -49,7 +49,7 @@ if (command === "python" && args[0] === "-c") {
 if (command === "python" && args[0] === "-m" && args[1] === "yt_dlp") {
   const url = args.at(-1);
   if (args.includes("--dump-json")) {
-    out(JSON.stringify({ title: "FAKE VIDEO", duration, language: "en", subtitles: {}, automatic_captions: control.noSubs ? {} : { "en-orig": [] } }));
+    out(JSON.stringify({ title: "FAKE VIDEO", duration, language: "en", live_status: control.liveStatus || "not_live", categories: control.categories || ["People & Blogs"], subtitles: {}, automatic_captions: control.noSubs ? {} : { "en-orig": [] } }));
     process.exit(0);
   }
   const folder = path.dirname(after("-o"));

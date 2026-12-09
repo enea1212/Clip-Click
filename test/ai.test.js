@@ -218,3 +218,54 @@ test("AI budget: 12 minutes by default, a sixth kept for the ranking pass", () =
 test("timeLeft is a whole number of ms (AbortSignal.timeout rejects fractions)", () => {
   assert.equal(A.timeLeft(4000, 0, 4000 / 6), 3333);
 });
+
+// --- #14: the video kind is decided once per video -------------------------------------
+
+test("kindFromMeta: a (past) live stream or a Gaming video is a stream; anything else is unclear", () => {
+  assert.equal(A.kindFromMeta({ live_status: "was_live", categories: ["Gaming"] }), "stream");
+  assert.equal(A.kindFromMeta({ live_status: "was_live", categories: ["Entertainment"] }), "stream");
+  assert.equal(A.kindFromMeta({ live_status: "post_live" }), "stream");
+  assert.equal(A.kindFromMeta({ was_live: true }), "stream");
+  assert.equal(A.kindFromMeta({ live_status: "not_live", categories: ["Gaming"] }), "stream");
+  assert.equal(A.kindFromMeta({ live_status: "not_live", categories: ["People & Blogs"] }), null, "TED: the AI decides");
+  assert.equal(A.kindFromMeta(null), null);
+});
+
+test("buildPrompt with a known kind names it and keeps only that kind's rules", () => {
+  const stream = A.buildPrompt(LINES, { language: "en", kind: "stream" });
+  assert.match(stream, /This video is a gaming \/ live stream/);
+  assert.match(stream, /strong reactions/);
+  assert.doesNotMatch(stream, /Good moments for a podcast/);
+  assert.doesNotMatch(stream, /First decide what kind/);
+  const podcast = A.buildPrompt(LINES, { language: "en", kind: "podcast" });
+  assert.match(podcast, /This video is a podcast \/ interview \/ talk/);
+  assert.doesNotMatch(podcast, /Good moments for a stream/);
+  assert.match(A.buildPrompt(LINES, { language: "en" }), /First decide what kind/, "unknown kind: the model still decides");
+});
+
+test("answerSchema: the model only answers `kind` when the kind isn't known", () => {
+  assert.ok(A.answerSchema().required.includes("kind"));
+  assert.ok(!A.answerSchema("stream").required.includes("kind"));
+  assert.ok(!("kind" in A.answerSchema("stream").properties));
+});
+
+test("parseAnswer takes the video's kind when given, whatever the model said", () => {
+  const clip = A.parseAnswer({ score: 8, start_line: 2, end_line: 7, title: "t", reason: "r" }, LINES, "stream");
+  assert.equal(clip.kind, "stream");
+});
+
+test("buildKindPrompt shows the title and pieces from across the video, not just its start", () => {
+  const words = Array.from({ length: 1000 }, (_, i) => w(`w${i}`, i, i + 0.5));
+  const prompt = A.buildKindPrompt("BEATING GTA 6 RIGHT NOW", words);
+  assert.match(prompt, /BEATING GTA 6 RIGHT NOW/);
+  for (const at of ["w250", "w500", "w750"]) assert.match(prompt, new RegExp(`\\b${at}\\b`), at);
+  assert.doesNotMatch(prompt, /\bw0\b/, "the (often quiet) start is skipped");
+  assert.deepEqual(A.KIND_SCHEMA.required, ["kind"]);
+});
+
+test("parseKind: a valid kind or null", () => {
+  assert.equal(A.parseKind("{\"kind\":\"podcast\"}"), "podcast");
+  assert.equal(A.parseKind({ kind: "stream" }), "stream");
+  assert.equal(A.parseKind({ kind: "music" }), null);
+  assert.equal(A.parseKind("garbage"), null);
+});
