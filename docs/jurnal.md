@@ -115,8 +115,8 @@
 **Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`); username-ul GitHub al prietenului pentru #13–#16.
 **Conversație:** sesiune Claude Code în VS Code (d:\AI_SLOP).
 
-## 2026-12-09 — Mail Agensi, lucru singur
-**Obiectiv:** de verificat un mail de la Agensi.io (piață de skill-uri pentru agenți AI) și de adus la zi documentația.
+## 2026-12-09 — Mail Agensi, lucru singur, AI mai bun pentru momente (#13–#16, #39)
+**Obiectiv:** de verificat un mail de la Agensi.io (piață de skill-uri pentru agenți AI), de adus la zi documentația și de rezolvat sarcinile #13–#16.
 **Făcut:**
 - Agensi: firmă reală (Amsterdam, Antler), 70% pentru creator, uneltele plătite (Kling etc.) le plătește cumpărătorul, fără parte pentru creator. ClipClick nu se potrivește: regulile lor interzic skill-urile care merg doar printr-un server propriu și dependențele incluse → nerecomandat.
 - PR #33 (contextul din 2026-11-27) intrat în `main`.
@@ -126,6 +126,11 @@
 - #15: verificarea limbii titlului (cuvinte frecvente + diacritice), o reîntrebare scurtă, apoi marcaj „titlu de verificat” pe card. Real: 4/19 greșite pe TED + GTA, toate reparate de reîntrebare (27–63 s). Observat: AI-ul copiază exemplul de motiv din prompt (5/19). 235 de teste.
 - #16: slider „Încadrare” (stânga/dreapta) în editor, aceeași formulă (`panOffset`) în previzualizare și în ffmpeg. Verificat pe o copie a proiectului GTA (50/50, zoom 100, „stânga 100”): cadrul din previzualizare = cadrul randat, camera streamerului din colț intră în cadru. 241 de teste.
 - #39: fără exemplu de motiv în prompt, doar regula; `PROMPT_VERSION` în cache-ul candidaților. „Alege din nou cu AI” real pe copii TED (778 s) și GTA (913 s): 0 motive copiate, 19/19 în română (cu greșeli de gramatică: „momentan importantă”, „engagant”), TED → podcast, GTA → stream, 3 noi momente pe GTA. 244 de teste.
+**A picat / abandonat:**
+- Agensi.io — nerecomandat: interzice skill-urile care merg printr-un server propriu și dependențele incluse; „repackaging” ar însemna unelte plătite, contra „fără servicii plătite”.
+- `num_ctx` 8192 la clasare (#13) — inutil (promptul real: 773–1226 tokeni din 4096) și reîncarcă modelul (~8 s).
+- Încadrare verticală (#16) — fără efect la surse 16:9.
+- Un test scris prin heredoc în Git Bash a pierdut `\b` din regex (capcană deja cunoscută); refăcut cu editorul.
 **Decizii:** Enea lucrează singur la proiect (Enea); tipul videoului — metadate, apoi AI dacă nu e clar (Enea); titlu în limba greșită — reîntrebare, apoi marcaj (Enea); încadrare doar orizontală (Claude); motivul fără exemplu în prompt (Enea).
-**Următorul pas:** Enea verifică momentele AI de pe GTA (`data/eafb540b…`; un „Reia” reîntreabă acum toți candidații). Issue-urile #13–#16 sunt toate rezolvate.
+**Următorul pas:** Enea dă „Alege din nou cu AI” pe proiectul GTA original și judecă momentele noi. Niciun issue deschis; PR #33–#40 în `main`.
 **Conversație:** sesiune Claude Code în VS Code (d:\AI_SLOP).
