@@ -19,7 +19,7 @@ Aplicație locală (Node + ffmpeg + yt-dlp + Whisper) care primește un link You
 - 2026-11-24 — **Decorurile: SDXL-Turbo** (OpenVINO int8, `models/sdxl-turbo-ov`, ~4,5 GB) în loc de SD-Turbo, ales de Enea dintr-un test pe 4 decoruri (acum / SD-Turbo cu stil nou / DreamShaper LCM / SDXL-Turbo): coerent, cald, fără obiecte dublate. Stil comun „Pixar style 3D animated movie background…”. Aceeași licență Stability AI Community. `models/sd-turbo-ov` nu se mai folosește.
 - 2026-11-27 — **Rămânem la SDXL-Turbo; Z-Image Turbo respins** (Enea, după un îndrumar „Open Generative AI” de pe Instagram). Z-Image Turbo are licență Apache 2.0 și o conversie OpenVINO INT4 (`HelloSun/Z-Image-Turbo-OpenVINO-INT4`, 5,5 GB, aceleași versiuni ca `studio/venv`), dar folosește **16,3 GB RAM** la generare și durează 116 s/imagine 1024² chiar pe un Xeon cu 96 de nuclee → nefolosibil pe 16 GB. Open Generative AI e mai ales cloud plătit (MuAPI); Wan2GP (video AI) cere NVIDIA/AMD, nu merge pe Iris Xe. De reluat doar pe o mașină cu ≥ 32 GB RAM sau NVIDIA.
 - 2026-11-23 — **Preselecția AI: 5 după vorbire + 5 după vârfurile de sunet (A)**: pe GTA, regulile după vorbire ratau 11 din 12 reacții puternice.
-- Git: repo `enea1212/Clip-Click` (public), branch `main`. **Din 2026-11-23 lucrăm în doi: regulile sunt în `CONTRIBUTING.md`.** Pe scurt: fiecare sarcină e un issue cu responsabil, un branch pe sarcină, nimic direct pe `main`, PR cu `node --test` verde și review de la celălalt înainte de merge. Deciziile noi se scriu aici cu data și cine le-a luat.
+- Git: repo `enea1212/Clip-Click` (public), branch `main`. **2026-12-09 — Enea lucrează singur** (lucrul în doi pregătit pe 2026-11-23 n-a mai pornit). Regulile sunt în `CONTRIBUTING.md`. Pe scurt: un branch pe sarcină, nimic direct pe `main`, PR cu `node --test` verde, citit de Enea înainte de merge. Deciziile noi se scriu aici cu data și cine le-a luat.
 - Conversația cu Claude se ține în română.
 
 ## Mediu de lucru
@@ -36,7 +36,7 @@ Aplicație locală (Node + ffmpeg + yt-dlp + Whisper) care primește un link You
 - `whisper.js` + `transcribe.py`: transcrierea locală (videourile lungi pe bucăți de 10 min). `proc.js`: rularea proceselor externe (decodare UTF-8 corectă). `projects.js`: `project.json`, lista de proiecte, blocările, alegerea gameplay-ului. `http-utils.js`: servire statică sigură.
 - `app.js`, `index.html`, `ui.css`, `styles.css`: interfața. `pipeline.js`: etapele procesării și reluarea. `ai.js`: alegerea momentelor cu Ollama (linii, prompt, validare, clasare, rezervă). `loudness.js`: volum pe secundă, vârfuri, amestec de candidați. `test/`: testele (154, inclusiv `server.test.js` end-to-end). `testing/fake-tools.js`: unelte false pentru teste.
 - `story.js` (orchestrare poveste: decoruri → voce → timpi → subtitrări → randare) și `studio.js` (format `story.json`, căi, apelurile către `studio/`). `storyboard.js`: textul → propoziții, promptul AI pentru scene (cu exemplu), validare/reparare, reguli de rezervă. `stories.js`: API-ul `/api/stories…` (creare, editare scenă, regenerare/încărcare decor, previzualizare, randare). `image-worker.js`: ține `imagegen.py --serve` pornit 10 min. `story-ui.js`: ecranul „Poveste nouă” și editorul storyboard (2B). `studio/`: Python separat — `imagegen.py` (SD-Turbo/OpenVINO), `tts.py` (Kokoro; Piper ca proces separat, e GPL), `render_story.py` + `scene.py`, `characters.py`, `overlays.py` (cadre Pillow → ffmpeg), `setup.py`, `tests/`.
-- `CONTRIBUTING.md`: regulile de lucru în doi (issue-uri, branch-uri, PR-uri, review, documentație).
+- `CONTRIBUTING.md`: regulile de lucru (branch-uri, PR-uri, teste, decizii, documentație).
 - `docs/superpowers/specs|plans/`: designuri și planuri. `docs/jurnal.md`: istoricul sesiunilor.
 - Ignorate: `data/` (proiecte și videouri, pot avea GB), `satisfying/`, `.superpowers/` (jurnale de execuție și copii ale fișierelor vechi), `.playwright-mcp/`.
 
@@ -81,7 +81,7 @@ Aplicație locală (Node + ffmpeg + yt-dlp + Whisper) care primește un link You
 - **Decoruri pixelate** (observat de Enea 2026-11-24): 576×1024 mărit ~2,2× (+ zoom) arată neclar lângă personajele desenate la rezoluție finală. Rezolvat cu Real-ESRGAN `realesr-general-x4v3` (BSD-3, 5 MB, `studio/upscale.py`) pe procesor; **pe Iris Xe prin OpenVINO dă o imagine greșită** (și în fp32), deci nu se mută pe placă.
 
 ## Unde am rămas (2026-11-27)
-În `main` (PR #1–#32): Shorts din YouTube (Whisper + „Taie pauzele”, editor per clip, „Reia”, AI pentru momente cu preselecție după sunet și plafon de 12 min, descărcare parțială, interfața ClipClick) și **povești animate din aplicație** (#19 motorul, #20 scene cu AI + editor storyboard 2B, #22 decoruri SDXL-Turbo, #24 decor nou/alt decor, personaje distincte, #26 grafice potrivite cu textul + Real-ESRGAN la încărcare, #30 personaj din oficiu + decoruri fără oameni, #32 păr lung pentru personajul principal femeie). Reguli de lucru în doi în `CONTRIBUTING.md` (#17). 213 teste Node + 15 Python. Niciun PR deschis.
+În `main` (PR #1–#32): Shorts din YouTube (Whisper + „Taie pauzele”, editor per clip, „Reia”, AI pentru momente cu preselecție după sunet și plafon de 12 min, descărcare parțială, interfața ClipClick) și **povești animate din aplicație** (#19 motorul, #20 scene cu AI + editor storyboard 2B, #22 decoruri SDXL-Turbo, #24 decor nou/alt decor, personaje distincte, #26 grafice potrivite cu textul + Real-ESRGAN la încărcare, #30 personaj din oficiu + decoruri fără oameni, #32 păr lung pentru personajul principal femeie). Reguli de lucru în `CONTRIBUTING.md` (#17, simplificate pentru o singură persoană în 2026-12-09). 213 teste Node + 15 Python. Niciun PR deschis.
 
 Test „The Coffee Shop Trick” (2026-11-27, AI real, 12 propoziții): graficele merg (+66%, bani doar la bani, flash la poze); creare 6 min 18 s, previzualizare 55 s. Înainte de #30: 0/12 scene cu personaje, ~8/12 cu clienți în decor, un decor „post online”; după: 12/12 cu personaje, 0 decoruri cu oameni. Personajul din oficiu și regula pentru păr sunt verificate doar de teste automate (AI-ul a inventat singur personaje la al doilea test). Proiectele de test din `data/`: Piano Stairs (b8df4e7c…, 8f512c12…), Coffee Shop (2f4513c1… înainte, e0c7e51d… după) — se pot șterge.
 
@@ -91,7 +91,7 @@ Primul test real pe stream (GTA 6 h, proiect `data/eafb540b…`, video legat pri
 
 Descărcarea parțială (#12): proiectele noi au `mediaMode: "segments"`: audio comprimat (`source.webm`) + subtitrări, apoi cele trei segmente video (`segment-N.mp4`, câte 5 s rezervă). „Aplică” folosește segmentul; „Alege din nou cu AI” refolosește audio-ul și descarcă segmentele noi (are nevoie de internet). Proiectele vechi cu `source.mp4` merg ca înainte.
 
-### Sarcini pentru prieten (issue-uri pe GitHub, 2026-11-23; **încă neasignate**: lipsește username-ul GitHub al prietenului, iar mesajul de prezentare e gata de trimis)
+### Sarcini rămase (issue-uri pe GitHub, scrise 2026-11-23)
 Ordinea recomandată, de la cea mai mică la cea mai mare: #13 → #14 → #15 → #16.
 - #13 Clasarea AI să vadă tot textul clipului, nu doar primele 40 de cuvinte.
 - #14 Tipul videoului (stream/podcast/other) stabilit o singură dată pe video.
