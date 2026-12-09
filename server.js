@@ -408,6 +408,38 @@ async function rankWithAi(project, aiDir, aiClips, words, timeoutMs) {
   if (Array.isArray(order)) order.forEach((clipIndex, position) => { if (aiClips[clipIndex]) aiClips[clipIndex].order = position; });
 }
 
+// Language check of an AI clip's title and reason (#15). A wrong one (e.g. a Romanian title on an
+// English video) is asked again once, briefly, if the AI budget allows; what is still wrong after
+// that keeps the model's text and gets `languageWarning` (shown on the clip card). The outcome is
+// saved in the candidate's cache entry (`languageChecked`), so „Reia” doesn't ask again; when the
+// re-ask had no time or no answer, nothing is saved and „Reia” tries again.
+async function checkLanguage(clip, file, words, language, deadline) {
+  const entry = readJsonOrNull(file) || {};
+  if (entry.languageChecked) return clip;
+  let problems = AI.languageProblems(clip, language);
+  let settled = true;
+  if (problems.length) {
+    settled = false;
+    const timeoutMs = AI.timeLeft(deadline, Date.now(), AI.RANK_RESERVE_MS);
+    if (timeoutMs > 0) {
+      const text = words.filter((word) => word.start >= clip.start && word.start < clip.end).map((word) => word.word).join(" ");
+      try {
+        const fix = AI.parseFix(await AI.askOllama(AI.buildFixPrompt(text, language), { schema: AI.FIX_SCHEMA, timeoutMs }));
+        settled = true;
+        // Each field is taken only if it now passes, so a good title is never swapped for a bad one.
+        if (fix && problems.includes("title") && !AI.languageProblems({ title: fix.title, reason: "" }, language).includes("title")) clip.title = fix.title;
+        if (fix && problems.includes("reason") && AI.textLanguage(fix.reason) !== "en") clip.reason = fix.reason;
+      } catch (error) {
+        console.warn(`[ai] limba titlului: ${error.message}`);
+      }
+    }
+    problems = AI.languageProblems(clip, language);
+  }
+  if (problems.length) clip.languageWarning = true; else delete clip.languageWarning;
+  if (settled && entry.start !== undefined) P.writeJsonAtomic(file, { ...entry, clip, languageChecked: true });
+  return clip;
+}
+
 // The video's kind (stream / podcast / other), decided once per video and kept in project.json
 // (#14): yt-dlp's metadata when it's clear (a past live stream, Gaming), otherwise one short AI
 // call on the title + pieces of the transcript. null if neither works: then each candidate's
@@ -484,6 +516,7 @@ async function chooseMoments(project, folder, words) {
           if (!(await AI.ollamaStatus()).ok) break;
         }
       }
+      if (clip) clip = await checkLanguage(clip, file, words, language, deadline);
       if (clip) aiClips.push(clip);
       done += 1;
     }
@@ -509,7 +542,7 @@ async function chooseMoments(project, folder, words) {
     clips: final.map((clip, index) => ({
       n: index + 1, start: clip.start, end: clip.end,
       time: `${timestamp(clip.start)} — ${timestamp(clip.end)}`,
-      rank: clip.rank, source: clip.source, title: clip.title, reason: clip.reason, aiScore: clip.aiScore,
+      rank: clip.rank, source: clip.source, title: clip.title, reason: clip.reason, aiScore: clip.aiScore, ...(clip.languageWarning ? { languageWarning: true } : {}),
       caption: captionOf(clip),
       zoom: 1, satisfyingOn: false, satisfying: null, video: null, raw: null,
     })),

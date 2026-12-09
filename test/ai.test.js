@@ -269,3 +269,62 @@ test("parseKind: a valid kind or null", () => {
   assert.equal(A.parseKind({ kind: "music" }), null);
   assert.equal(A.parseKind("garbage"), null);
 });
+
+// --- #15: cheap language check of the title and the reason --------------------------------
+// Real answers from the TED and GTA projects (data/<id>/ai/candidate-N.json).
+
+test("textLanguage: English, Romanian, or null when a short text can't tell", () => {
+  assert.equal(A.textLanguage("Why is this happening to us?"), "en");
+  assert.equal(A.textLanguage("Suarez's confident opinion cuts the debate short."), "en");
+  assert.equal(A.textLanguage("Planul nu merge așa cum se dorește"), "ro");
+  assert.equal(A.textLanguage("Opinie controversă susținută cu determinare"), "ro");
+  assert.equal(A.textLanguage("Conflict Zone"), null);
+  assert.equal(A.textLanguage("Lamborghini confusion"), null);
+  assert.equal(A.textLanguage(""), null);
+});
+
+test("languageProblems: Romanian or mixed titles on an English video are caught", () => {
+  const reason = "Idee puternică despre efectele procrastinării.";
+  for (const title of ["Planul nu merge așa cum se dorește", "Procras. ce procrastinăm în viață?", "Full Pardon! Iarca documente pentru justiție"]) {
+    assert.deepEqual(A.languageProblems({ title, reason }, "en"), ["title"], title);
+  }
+});
+
+test("languageProblems: good English titles and undecidable short ones pass", () => {
+  const reason = "Reacție amuzantă la o situație neașteptată.";
+  for (const title of ["Procrastination without deadlines", "Trust Suarez, He's Right", "Why 2M$ matters in GTA", "Never Getting the Good Ending", "Conflict Zone", "Monkey takes over brain"]) {
+    assert.deepEqual(A.languageProblems({ title, reason }, "en-orig"), [], title);
+  }
+});
+
+test("languageProblems: a reason in English is caught; titles of a Romanian video must be Romanian", () => {
+  assert.deepEqual(A.languageProblems({ title: "Trust Suarez, He's Right", reason: "Suarez's confident opinion cuts the debate short." }, "en"), ["reason"]);
+  assert.deepEqual(A.languageProblems({ title: "Why is this happening to us?", reason: "Reacție amuzantă." }, "ro"), ["title"]);
+  assert.deepEqual(A.languageProblems({ title: "De ce nu merge planul?", reason: "Reacție amuzantă." }, "ro"), []);
+});
+
+test("languageProblems: only English and Romanian titles are checked (no word lists for others)", () => {
+  assert.deepEqual(A.languageProblems({ title: "Planul nu merge așa cum se dorește", reason: "Reacție amuzantă." }, "de"), []);
+  assert.deepEqual(A.languageProblems({ title: "Planul nu merge așa cum se dorește", reason: "Reacție amuzantă." }, null), []);
+});
+
+test("buildFixPrompt asks again only for the title and the reason, naming both languages", () => {
+  const prompt = A.buildFixPrompt("so the monkey takes the wheel and we never get to work", "en");
+  assert.match(prompt, /title/i);
+  assert.match(prompt, /English/);
+  assert.match(prompt, /Romanian/);
+  assert.match(prompt, /monkey takes the wheel/);
+  assert.deepEqual(A.FIX_SCHEMA.required, ["title", "reason"]);
+});
+
+test("parseFix: trimmed title and reason, or null", () => {
+  assert.deepEqual(A.parseFix("{\"title\":\" The Monkey Wins \",\"reason\":\"Idee clară.\"}"), { title: "The Monkey Wins", reason: "Idee clară." });
+  assert.equal(A.parseFix("garbage"), null);
+  assert.equal(A.parseFix({ title: "", reason: "x" }), null);
+});
+
+test("pickFinal keeps the language warning on the chosen clip", () => {
+  const ai = [{ start: 0, end: 30, score: 8, title: "Planul nu merge", reason: "r", kind: "podcast", languageWarning: true }];
+  const [clip] = A.pickFinal(ai, []);
+  assert.equal(clip.languageWarning, true);
+});

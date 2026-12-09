@@ -40,6 +40,12 @@ const fakeOllama = http.createServer((req, res) => {
       res.end(JSON.stringify({ response: JSON.stringify({ kind: ollama.kind || "podcast" }) }));
       return;
     }
+    if (request.format?.required?.length === 2 && request.format.required.join() === "title,reason") {
+      // Title/reason re-ask after a failed language check (#15): ollama.fixTitle, default English.
+      ollama.fixCalls = (ollama.fixCalls || 0) + 1;
+      res.end(JSON.stringify({ response: JSON.stringify({ title: ollama.fixTitle || `Fixed English title ${ollama.fixCalls}`, reason: "Motiv bun în română." }) }));
+      return;
+    }
     if (request.format?.required?.includes("order")) {
       // Ranking pass: best = the first candidate listed (so it differs from the per-candidate scores).
       ollama.rankCalls = (ollama.rankCalls || 0) + 1;
@@ -56,7 +62,7 @@ const fakeOllama = http.createServer((req, res) => {
     // Score grows with the call number so the pick is deterministic; span: lines 2..9 (~30 s).
     const answer = ollama.mode === "garbage-first" && ollama.calls === 1
       ? "not json at all"
-      : JSON.stringify({ kind: "podcast", score: Math.min(10, ollama.calls), start_line: 2, end_line: Math.min(9, lines - 1), title: `Titlu ${ollama.calls}`, reason: `Motiv ${ollama.calls}` });
+      : JSON.stringify({ kind: "podcast", score: Math.min(10, ollama.calls), start_line: 2, end_line: Math.min(9, lines - 1), title: ollama.badTitle ? `Planul nu merge așa cum se dorește ${ollama.calls}` : `Titlu ${ollama.calls}`, reason: `Motiv ${ollama.calls}` });
     setTimeout(() => res.end(JSON.stringify({ response: answer })), delay);
   });
 });
@@ -315,6 +321,39 @@ test("Reia keeps the video kind; answers cached for another kind are asked again
   assert.equal(changed.status, 200, JSON.stringify(changed.body));
   assert.equal(ollama.calls, total, "another kind: every candidate asked again");
   for (const prompt of ollama.prompts) assert.match(prompt, /gaming \/ live stream/);
+});
+
+test("a Romanian title on an English video is asked again once and replaced", async () => {
+  ollama.mode = "up"; ollama.calls = 0; ollama.fixCalls = 0; ollama.badTitle = true; ollama.fixTitle = undefined;
+  setControl({ duration: 900 });
+  const { status, body } = await post("/api/process", { url: URL_A });
+  ollama.mode = "down"; ollama.badTitle = false;
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.equal(ollama.fixCalls, ollama.calls, "one re-ask per wrong answer");
+  for (const clip of body.clips) {
+    assert.match(clip.title, /^Fixed English title/);
+    assert.equal(clip.languageWarning, undefined);
+  }
+});
+
+test("a title still wrong after the re-ask is kept but marked; Reia doesn't ask again", async () => {
+  ollama.mode = "up"; ollama.calls = 0; ollama.fixCalls = 0; ollama.badTitle = true; ollama.fixTitle = "Tot în română, din păcate";
+  setControl({ duration: 900 });
+  const first = await post("/api/process", { url: URL_A });
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  for (const clip of first.body.clips) {
+    assert.match(clip.title, /^Planul nu merge/);
+    assert.equal(clip.languageWarning, true);
+  }
+  const folder = path.join(DATA, first.body.id);
+  const project = JSON.parse(fs.readFileSync(path.join(folder, "project.json"), "utf8"));
+  fs.writeFileSync(path.join(folder, "project.json"), JSON.stringify({ ...project, status: "failed", error: "x", clips: [] }));
+  ollama.calls = 0; ollama.fixCalls = 0;
+  const resumed = await post(`/api/projects/${first.body.id}/resume`, {});
+  ollama.mode = "down"; ollama.badTitle = false; ollama.fixTitle = undefined;
+  assert.equal(resumed.status, 200, JSON.stringify(resumed.body));
+  assert.equal(ollama.fixCalls, 0, "the check's outcome is cached");
+  assert.ok(resumed.body.clips.every((clip) => clip.languageWarning === true));
 });
 
 test("Ollama down: rules choose, the project still finishes, with a note", async () => {

@@ -329,8 +329,10 @@ function createCard(project, clip) {
     const why = clip.source === "ai" && clip.reason
       ? `<p class="clip-reason">${escapeHtml(clip.reason)}</p>`
       : clip.source === "reguli" ? `<p class="clip-reason rules">ales după reguli</p>` : "";
+    // #15: the AI's title (or reason) stayed in the wrong language even after one re-ask.
+    const languageNote = clip.languageWarning ? `<p class="clip-reason warn">titlu de verificat: limba nu pare cea a videoului</p>` : "";
     return `<h3 class="clip-name">${escapeHtml(clip.title || `Short ${clip.n}`)}</h3>
-      ${why}
+      ${languageNote}${why}
       <p class="clip-description">${escapeHtml(clip.caption)}</p>
       <div class="clip-meta"><span>${escapeHtml(clip.time)} · ${Math.round(seconds)} s</span><span class="clip-score">${clip.rank ? `LOCUL ${Number(clip.rank)} DIN 3` : escapeHtml(clip.score || "")}</span></div>`;
   }
